@@ -1,0 +1,79 @@
+{
+    "name": "BasketArcadeInput",
+    "maps": [
+        {
+            "name": "Head",
+            "id": "6f0c3a1e-4b7d-4a52-9d0e-1a2b3c4d5e01",
+            "actions": [
+                { "name": "Position", "type": "Value", "id": "6f0c3a1e-4b7d-4a52-9d0e-1a2b3c4d5e02", "expectedControlType": "Vector3", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Rotation", "type": "Value", "id": "6f0c3a1e-4b7d-4a52-9d0e-1a2b3c4d5e03", "expectedControlType": "Quaternion", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "TrackingState", "type": "Value", "id": "6f0c3a1e-4b7d-4a52-9d0e-1a2b3c4d5e04", "expectedControlType": "Integer", "processors": "", "interactions": "", "initialStateCheck": true }
+            ],
+            "bindings": [
+                { "name": "", "id": "6f0c3a1e-4b7d-4a52-9d0e-1a2b3c4d5e11", "path": "<XRHMD>/centerEyePosition", "interactions": "", "processors": "", "groups": "", "action": "Position", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6f0c3a1e-4b7d-4a52-9d0e-1a2b3c4d5e12", "path": "<XRHMD>/centerEyeRotation", "interactions": "", "processors": "", "groups": "", "action": "Rotation", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "6f0c3a1e-4b7d-4a52-9d0e-1a2b3c4d5e13", "path": "<XRHMD>/trackingState", "interactions": "", "processors": "", "groups": "", "action": "TrackingState", "isComposite": false, "isPartOfComposite": false }
+            ]
+        },
+        {
+            "name": "LeftHand",
+            "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f01",
+            "actions": [
+                { "name": "Position", "type": "Value", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f02", "expectedControlType": "Vector3", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Rotation", "type": "Value", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f03", "expectedControlType": "Quaternion", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "TrackingState", "type": "Value", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f04", "expectedControlType": "Integer", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Select", "type": "Button", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f05", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "SelectValue", "type": "Value", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f06", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Haptic", "type": "PassThrough", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f07", "expectedControlType": "", "processors": "", "interactions": "", "initialStateCheck": false }
+            ],
+            "bindings": [
+                { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f11", "path": "<XRController>{LeftHand}/devicePosition", "interactions": "", "processors": "", "groups": "", "action": "Position", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f12", "path": "<XRController>{LeftHand}/deviceRotation", "interactions": "", "processors": "", "groups": "", "action": "Rotation", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f13", "path": "<XRController>{LeftHand}/trackingState", "interactions": "", "processors": "", "groups": "", "action": "TrackingState", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f14", "path": "<XRController>{LeftHand}/{GripButton}", "interactions": "", "processors": "", "groups": "", "action": "Select", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f15", "path": "<XRController>{LeftHand}/{Grip}", "interactions": "", "processors": "", "groups": "", "action": "SelectValue", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f16", "path": "<XRController>{LeftHand}/{Haptic}", "interactions": "", "processors": "", "groups": "", "action": "Haptic", "isComposite": false, "isPartOfComposite": false }
+            ]
+        },
+        {
+            "name": "RightHand",
+            "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a01",
+            "actions": [
+                { "name": "Position", "type": "Value", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a02", "expectedControlType": "Vector3", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Rotation", "type": "Value", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a03", "expectedControlType": "Quaternion", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "TrackingState", "type": "Value", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a04", "expectedControlType": "Integer", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Select", "type": "Button", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a05", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "SelectValue", "type": "Value", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a06", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "Haptic", "type": "PassThrough", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a07", "expectedControlType": "", "processors": "", "interactions": "", "initialStateCheck": false }
+            ],
+            "bindings": [
+                { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a11", "path": "<XRController>{RightHand}/devicePosition", "interactions": "", "processors": "", "groups": "", "action": "Position", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a12", "path": "<XRController>{RightHand}/deviceRotation", "interactions": "", "processors": "", "groups": "", "action": "Rotation", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a13", "path": "<XRController>{RightHand}/trackingState", "interactions": "", "processors": "", "groups": "", "action": "TrackingState", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a14", "path": "<XRController>{RightHand}/{GripButton}", "interactions": "", "processors": "", "groups": "", "action": "Select", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a15", "path": "<XRController>{RightHand}/{Grip}", "interactions": "", "processors": "", "groups": "", "action": "SelectValue", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a16", "path": "<XRController>{RightHand}/{Haptic}", "interactions": "", "processors": "", "groups": "", "action": "Haptic", "isComposite": false, "isPartOfComposite": false }
+            ]
+        },
+        {
+            "name": "Player",
+            "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b01",
+            "actions": [
+                { "name": "CalibrateHeight", "type": "Button", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b02", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "ToggleSeated", "type": "Button", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b03", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "ThrowSensitivity", "type": "Value", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b04", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "ResetBalls", "type": "Button", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b05", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false }
+            ],
+            "bindings": [
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b11", "path": "<XRController>{LeftHand}/{MenuButton}", "interactions": "", "processors": "", "groups": "", "action": "CalibrateHeight", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b12", "path": "<Keyboard>/f1", "interactions": "", "processors": "", "groups": "", "action": "CalibrateHeight", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b13", "path": "<XRController>{LeftHand}/{SecondaryButton}", "interactions": "", "processors": "", "groups": "", "action": "ToggleSeated", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b14", "path": "<Keyboard>/f2", "interactions": "", "processors": "", "groups": "", "action": "ToggleSeated", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b15", "path": "<XRController>{RightHand}/{Primary2DAxis}", "interactions": "", "processors": "", "groups": "", "action": "ThrowSensitivity", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b16", "path": "<XRController>{RightHand}/{PrimaryButton}", "interactions": "", "processors": "", "groups": "", "action": "ResetBalls", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b17", "path": "<Keyboard>/backspace", "interactions": "", "processors": "", "groups": "", "action": "ResetBalls", "isComposite": false, "isPartOfComposite": false }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}

@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="27" result="Passed" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:20Z" duration="1.4509653">
+  <test-suite type="TestSuite" id="1000" name="BASKET ARCADE VR" fullname="BASKET ARCADE VR" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:20Z" duration="1.450965" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1032" name="BasketArcade.Tests.EditMode.dll" fullname="C:/Users/24112011/Documents/GitHub/BasketArcadeVR/Library/ScriptAssemblies/BasketArcade.Tests.EditMode.dll" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:20Z" duration="1.425062" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33752" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1033" name="BasketArcade" fullname="BasketArcade" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:20Z" duration="1.423450" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1034" name="Tests" fullname="BasketArcade.Tests" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:20Z" duration="1.422766" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1035" name="EditMode" fullname="BasketArcade.Tests.EditMode" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:20Z" duration="1.422001" total="27" passed="27" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1008" name="GeneratedAssetTests" fullname="BasketArcade.Tests.EditMode.GeneratedAssetTests" classname="BasketArcade.Tests.EditMode.GeneratedAssetTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:20Z" duration="1.149837" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1010" name="BasketballPrefab_IsConfiguredForThrowing" fullname="BasketArcade.Tests.EditMode.GeneratedAssetTests.BasketballPrefab_IsConfiguredForThrowing" methodname="BasketballPrefab_IsConfiguredForThrowing" classname="BasketArcade.Tests.EditMode.GeneratedAssetTests" runstate="Runnable" seed="1703699929" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:19Z" duration="0.126911" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1009" name="PhysicsSettings_MatchSpec" fullname="BasketArcade.Tests.EditMode.GeneratedAssetTests.PhysicsSettings_MatchSpec" methodname="PhysicsSettings_MatchSpec" classname="BasketArcade.Tests.EditMode.GeneratedAssetTests" runstate="Runnable" seed="885755484" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:19Z" duration="0.008888" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1011" name="RigPrefab_HasTrackedHeadAndTwoGrabbingHands" fullname="BasketArcade.Tests.EditMode.GeneratedAssetTests.RigPrefab_HasTrackedHeadAndTwoGrabbingHands" methodname="RigPrefab_HasTrackedHeadAndTwoGrabbingHands" classname="BasketArcade.Tests.EditMode.GeneratedAssetTests" runstate="Runnable" seed="825237556" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:19Z" duration="0.047096" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1012" name="TestPhysicsScene_ContainsRigRackAndHoop" fullname="BasketArcade.Tests.EditMode.GeneratedAssetTests.TestPhysicsScene_ContainsRigRackAndHoop" methodname="TestPhysicsScene_ContainsRigRackAndHoop" classname="BasketArcade.Tests.EditMode.GeneratedAssetTests" runstate="Runnable" seed="643327451" result="Passed" start-time="2026-11-30 10:05:19Z" end-time="2026-11-30 10:05:20Z" duration="0.921647" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1001" name="ProjectConfigurationTests" fullname="BasketArcade.Tests.EditMode.ProjectConfigurationTests" classname="BasketArcade.Tests.EditMode.ProjectConfigurationTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.215644" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1004" name="ColorSpace_IsLinear" fullname="BasketArcade.Tests.EditMode.ProjectConfigurationTests.ColorSpace_IsLinear" methodname="ColorSpace_IsLinear" classname="BasketArcade.Tests.EditMode.ProjectConfigurationTests" runstate="Runnable" seed="397891187" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001421" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1002" name="EditorVersion_Is6000_3_15f1" fullname="BasketArcade.Tests.EditMode.ProjectConfigurationTests.EditorVersion_Is6000_3_15f1" methodname="EditorVersion_Is6000_3_15f1" classname="BasketArcade.Tests.EditMode.ProjectConfigurationTests" runstate="Runnable" seed="1582148262" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001392" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1005" name="InputSystem_IsTheActiveInputHandler" fullname="BasketArcade.Tests.EditMode.ProjectConfigurationTests.InputSystem_IsTheActiveInputHandler" methodname="InputSystem_IsTheActiveInputHandler" classname="BasketArcade.Tests.EditMode.ProjectConfigurationTests" runstate="Runnable" seed="1580284420" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.009925" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <reason>
+                  <message><![CDATA[]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1006" name="OpenXR_IsEnabledForWindowsWithQuestControllerProfiles" fullname="BasketArcade.Tests.EditMode.ProjectConfigurationTests.OpenXR_IsEnabledForWindowsWithQuestControllerProfiles" methodname="OpenXR_IsEnabledForWindowsWithQuestControllerProfiles" classname="BasketArcade.Tests.EditMode.ProjectConfigurationTests" runstate="Runnable" seed="1090250050" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.002191" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1007" name="Physics_IsTunedForVR" fullname="BasketArcade.Tests.EditMode.ProjectConfigurationTests.Physics_IsTunedForVR" methodname="Physics_IsTunedForVR" classname="BasketArcade.Tests.EditMode.ProjectConfigurationTests" runstate="Runnable" seed="1757275580" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.003011" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1003" name="Urp_IsTheActivePipeline" fullname="BasketArcade.Tests.EditMode.ProjectConfigurationTests.Urp_IsTheActivePipeline" methodname="Urp_IsTheActivePipeline" classname="BasketArcade.Tests.EditMode.ProjectConfigurationTests" runstate="Runnable" seed="1031729142" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.004615" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1013" name="ReleaseVelocityEstimatorTests" fullname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" classname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.018484" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1017" name="ConstantRotation_GivesAngularVelocity" fullname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests.ConstantRotation_GivesAngularVelocity" methodname="ConstantRotation_GivesAngularVelocity" classname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" runstate="Runnable" seed="1547796999" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.005682" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1014" name="ConstantVelocity_IsRecovered" fullname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests.ConstantVelocity_IsRecovered" methodname="ConstantVelocity_IsRecovered" classname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" runstate="Runnable" seed="1435916834" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001839" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1019" name="DuplicateOrOlderTimestamps_AreIgnored" fullname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests.DuplicateOrOlderTimestamps_AreIgnored" methodname="DuplicateOrOlderTimestamps_AreIgnored" classname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" runstate="Runnable" seed="2013395303" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001235" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1015" name="NoisyTracking_IsSmootherThanFrameDifference" fullname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests.NoisyTracking_IsSmootherThanFrameDifference" methodname="NoisyTracking_IsSmootherThanFrameDifference" classname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" runstate="Runnable" seed="239247415" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.002076" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1016" name="OnlyTheRecentWindowIsUsed" fullname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests.OnlyTheRecentWindowIsUsed" methodname="OnlyTheRecentWindowIsUsed" classname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" runstate="Runnable" seed="2015516227" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001192" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1020" name="RingBuffer_WrapsWithoutLosingAccuracy" fullname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests.RingBuffer_WrapsWithoutLosingAccuracy" methodname="RingBuffer_WrapsWithoutLosingAccuracy" classname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" runstate="Runnable" seed="1424369682" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001098" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1018" name="TooFewSamples_IsRejected" fullname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests.TooFewSamples_IsRejected" methodname="TooFewSamples_IsRejected" classname="BasketArcade.Tests.EditMode.ReleaseVelocityEstimatorTests" runstate="Runnable" seed="2078113325" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.000660" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1021" name="ThrowCalculatorTests" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.032857" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1031" name="Compute_IsDeterministic" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.Compute_IsDeterministic" methodname="Compute_IsDeterministic" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="1040638123" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.011073" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1026" name="ForwardThrow_GetsBackspin" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.ForwardThrow_GetsBackspin" methodname="ForwardThrow_GetsBackspin" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="887743270" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001694" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1029" name="InvalidOrNonFiniteEstimate_ProducesSafeDrop" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.InvalidOrNonFiniteEstimate_ProducesSafeDrop" methodname="InvalidOrNonFiniteEstimate_ProducesSafeDrop" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="2082173499" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001702" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1030" name="LaunchAngle_IsMeasuredFromHorizontal" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.LaunchAngle_IsMeasuredFromHorizontal" methodname="LaunchAngle_IsMeasuredFromHorizontal" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="2087619263" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001621" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1023" name="Sensitivity_IsClampedToAllowedRange" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.Sensitivity_IsClampedToAllowedRange" methodname="Sensitivity_IsClampedToAllowedRange" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="781214743" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001819" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1025" name="SlowRelease_IsADropWithoutBackspin" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.SlowRelease_IsADropWithoutBackspin" methodname="SlowRelease_IsADropWithoutBackspin" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="1375797943" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001293" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1027" name="Spin_IsClamped" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.Spin_IsClamped" methodname="Spin_IsClamped" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="1306051718" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001691" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1024" name="UnreasonableThrow_IsClampedButKeepsDirection" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.UnreasonableThrow_IsClampedButKeepsDirection" methodname="UnreasonableThrow_IsClampedButKeepsDirection" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="736887388" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001903" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1022" name="Velocity_IsScaledBySensitivity" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.Velocity_IsScaledBySensitivity" methodname="Velocity_IsScaledBySensitivity" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="1495727396" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001156" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1028" name="VerticalThrow_HasNoBackspinAxis" fullname="BasketArcade.Tests.EditMode.ThrowCalculatorTests.VerticalThrow_HasNoBackspinAxis" methodname="VerticalThrow_HasNoBackspinAxis" classname="BasketArcade.Tests.EditMode.ThrowCalculatorTests" runstate="Runnable" seed="1578072300" result="Passed" start-time="2026-11-30 10:05:20Z" end-time="2026-11-30 10:05:20Z" duration="0.001079" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/24112011/AppData/LocalLow/VRclub/BASKET ARCADE VR\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
