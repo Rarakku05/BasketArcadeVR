@@ -343,19 +343,19 @@ namespace BasketArcade.UI
 
             // Bottom row: mode, space, delete, OK, SKIP.
             var bottom = top - 5 * (key * 0.86f + gap) - 10f;
-            var (mode, modeLabel) = Key("Mode Key", rect, new Vector2(-480f, bottom), new Vector2(200f, 84f), new Color(0.35f, 0.3f, 0.6f), 34f);
+            var (mode, modeLabel) = Key("Mode Key", rect, new Vector2(-455f, bottom), new Vector2(190f, 84f), new Color(0.35f, 0.3f, 0.6f), 34f);
             mode.onClick.AddListener(() => { Click(); SetKana(!KanaMode); });
             m_ModeLabel = modeLabel;
-            var (space, spaceLabel) = Key("Space Key", rect, new Vector2(-235f, bottom), new Vector2(270f, 84f), new Color(0.2f, 0.25f, 0.36f), 34f);
+            var (space, spaceLabel) = Key("Space Key", rect, new Vector2(-230f, bottom), new Vector2(240f, 84f), new Color(0.2f, 0.25f, 0.36f), 34f);
             space.onClick.AddListener(() => { Click(); Type(" "); });
             m_SpaceLabel = spaceLabel;
-            var (del, delLabel) = Key("Delete Key", rect, new Vector2(10f, bottom), new Vector2(200f, 84f), new Color(0.55f, 0.25f, 0.25f), 34f);
+            var (del, delLabel) = Key("Delete Key", rect, new Vector2(-15f, bottom), new Vector2(190f, 84f), new Color(0.55f, 0.25f, 0.25f), 34f);
             del.onClick.AddListener(() => { Click(); Backspace(); });
             m_DelLabel = delLabel;
-            var (ok, okLabel) = Key("OK Key", rect, new Vector2(255f, bottom), new Vector2(270f, 84f), new Color(1f, 0.55f, 0.1f), 40f);
+            var (ok, okLabel) = Key("OK Key", rect, new Vector2(210f, bottom), new Vector2(240f, 84f), new Color(1f, 0.55f, 0.1f), 40f);
             ok.onClick.AddListener(Submit);
             m_OkLabel = okLabel;
-            var (skip, skipLabel) = Key("Skip Key", rect, new Vector2(500f, bottom), new Vector2(200f, 84f), new Color(0.3f, 0.33f, 0.4f), 34f);
+            var (skip, skipLabel) = Key("Skip Key", rect, new Vector2(435f, bottom), new Vector2(190f, 84f), new Color(0.3f, 0.33f, 0.4f), 34f);
             skip.onClick.AddListener(Skip);
             m_SkipLabel = skipLabel;
 
