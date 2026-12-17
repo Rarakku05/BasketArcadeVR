@@ -97,12 +97,19 @@ namespace BasketArcade.Game
             return start;
         }
 
+        /// <summary>Loads a scene, with a short fade to black when the current scene has a <see cref="UI.ScreenFade"/>.</summary>
         public static void Load(string scene)
         {
-            if (Application.CanStreamedLevelBeLoaded(scene))
-                UnityEngine.SceneManagement.SceneManager.LoadScene(scene);
-            else
+            if (!Application.CanStreamedLevelBeLoaded(scene))
+            {
                 Debug.LogWarning($"[BasketArcade] Scene '{scene}' is not in Build Settings.");
+                return;
+            }
+            var fade = UI.ScreenFade.Instance;
+            if (fade != null && fade.isActiveAndEnabled)
+                fade.FadeAndLoad(scene);
+            else
+                UnityEngine.SceneManagement.SceneManager.LoadScene(scene);
         }
     }
 }

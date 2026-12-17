@@ -1,5 +1,13 @@
 # Development Log
 
+## 2026-12-17 — Buzzer Arena and title screen
+
+- **Buzzer Arena** (Ace's model, `Art/BuzzerArena/`) is now the court in Quick Play: URP materials, hoops at `POINT_Score_*` with capsule rim colliders, backboard/stand colliders, net "Swish" blend shape (`NetSwish`), sliding main hoop, live jumbotron score, player start at `POINT_PlayerStart` with the ball rack in reach.
+- **Ball skins**: Basketball_Arcade (0.24 m) with the OnFire skin while ON FIRE (`BallSkin`).
+- **Lighting**: mixed sun + court spots; bake with *Basket Arcade > Quick Play > Bake Arena Lighting* (not baked in batch yet).
+- **Title screen** in the arena's Club Lounge, looking over the court: big PLAY, then 60s Challenge / Assist / Language / Music / Quit. PLAY fades out (`ScreenFade`), loads the court and fades in at the player start; Challenge starts the countdown on arrival. MainMenu is the first build scene.
+- Tests: arena placement, rim size, nets, main hoop movement, spawn/rack reach, ball skin, build order.
+
 ## 2026-12-03 to 2026-12-17 — Quick Play
 
 - **Quick Play mode** (`Scenes/00_QuickPlay/QuickPlay.unity`): free shooting plus a 60-second challenge (B / X) with countdown, scoring, money ball and "on fire" streaks.

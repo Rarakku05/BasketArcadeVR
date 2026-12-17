@@ -37,6 +37,7 @@ namespace BasketArcade.Game
             public bool money;
             public bool trailOn;
             public Renderer[] renderers;
+            public BallSkin skin;
         }
 
         readonly Dictionary<Ball, BallFx> m_Balls = new Dictionary<Ball, BallFx>();
@@ -172,6 +173,9 @@ namespace BasketArcade.Game
             var moving = active && ball.State != BasketballState.Ready;
             var fire = moving && m_OnFire;
             var sparkle = active && fx.money;
+            // The ON FIRE skin shows on every ball (in the rack and in hand too) while the streak lasts.
+            if (fx.skin != null && active)
+                fx.skin.SetOnFire(m_OnFire);
             // A God Mode shot leaves a gold trail while it flies.
             var god = active && ball.State == BasketballState.Free && ball.LastRelease.wasGodMode &&
                       Time.time - ball.LastReleaseTime < 3f;
@@ -431,7 +435,7 @@ namespace BasketArcade.Game
 
         BallFx MakeBallFx(Ball ball)
         {
-            var fx = new BallFx { ball = ball, renderers = ball.GetComponentsInChildren<Renderer>(true) };
+            var fx = new BallFx { ball = ball, renderers = ball.GetComponentsInChildren<Renderer>(true), skin = ball.GetComponent<BallSkin>() };
 
             var trail = ball.gameObject.GetComponent<TrailRenderer>();
             if (trail == null)

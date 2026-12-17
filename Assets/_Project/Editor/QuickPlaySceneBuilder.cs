@@ -65,33 +65,63 @@ namespace BasketArcade.EditorTools
             JapaneseFontBuilder.Ensure();
 
             EnsureFolder(Path.GetDirectoryName(ScenePath).Replace('\\', '/'));
+            // The player-made Buzzer Arena is the court when its files are in the project; otherwise the generated court.
+            var buzzer = BuzzerArenaSetup.Available;
+            if (buzzer)
+                BuzzerArenaSetup.ApplyBallSkin();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            SceneBuilder.BuildLighting();
-            CourtBuilder.BuildArena();
+            CourtLayout layout;
+            GameObject arena = null;
+            if (buzzer)
+            {
+                BuzzerArenaSetup.BuildLighting(true);
+                arena = BuzzerArenaSetup.BuildArena(true, out layout);
+            }
+            else
+            {
+                SceneBuilder.BuildLighting();
+                CourtBuilder.BuildArena();
+                layout = CourtLayout.Generated();
+            }
 
-            // One rack beside the main free-throw line, its front facing the player; the trigger recalls balls anywhere.
+            // One rack right beside the player start, its front facing the player, so a ball is in reach at once;
+            // the trigger recalls balls anywhere.
             var pool = SceneBuilder.BuildRack(out var rack);
             SetInt(pool, "m_Size", 10);
             var rackRoot = rack.transform;
-            rackRoot.SetPositionAndRotation(new Vector3(1.7f, 0.85f, CourtBuilder.Spawn.z + 0.1f), Quaternion.Euler(0f, 90f, 0f));
+            rackRoot.SetPositionAndRotation(new Vector3(0.6f, 0.85f, layout.Spawn.z + 0.1f), Quaternion.Euler(0f, 90f, 0f));
             var rackSo = new SerializedObject(rack);
+            var ballBounds = layout.BallBounds;
+            // The rack is turned 90 degrees, so its local X and Z sizes are the world Z and X sizes.
             rackSo.FindProperty("m_PlayBounds").boundsValue =
-                new Bounds(rackRoot.InverseTransformPoint(new Vector3(0f, 4f, 0f)), new Vector3(40f, 18f, 40f));
+                new Bounds(rackRoot.InverseTransformPoint(ballBounds.center), new Vector3(ballBounds.size.z, ballBounds.size.y, ballBounds.size.x));
             rackSo.FindProperty("m_MaxFreeTime").floatValue = 25f;
             rackSo.ApplyModifiedPropertiesWithoutUndo();
 
-            var main = CourtBuilder.BuildHoop("Hoop (main)", 1, pool, true, out var mainRoot);
-            var other = CourtBuilder.BuildHoop("Hoop (far end)", -1, pool, false, out _);
+            HoopScoreDetector main, other;
+            GameObject mainRoot;
+            Transform net = null;
+            if (buzzer)
+            {
+                main = BuzzerArenaSetup.BuildHoop(arena, true, pool, out mainRoot);
+                other = BuzzerArenaSetup.BuildHoop(arena, false, pool, out _);
+            }
+            else
+            {
+                main = CourtBuilder.BuildHoop("Hoop (main)", 1, pool, true, out mainRoot);
+                other = CourtBuilder.BuildHoop("Hoop (far end)", -1, pool, false, out _);
+                net = main.transform.Find("Net");
+            }
             var mover = mainRoot.GetComponent<HoopMover>();
-            var net = main.transform.Find("Net");
             Check(main != null && other != null, "Rim found");
 
             var manager = new GameObject("XR Interaction Manager").AddComponent<XRInteractionManager>();
             var rigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.RigPrefab);
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(rigPrefab);
-            rig.transform.SetPositionAndRotation(CourtBuilder.Spawn, Quaternion.identity);
-            ConfigureLocomotion(rig, rackRoot.position);
+            rig.transform.SetPositionAndRotation(layout.Spawn, Quaternion.identity); // facing the main hoop (+Z)
+            ConfigureLocomotion(rig, rackRoot.position, layout);
+            BuzzerArenaSetup.AddScreenFade(rig);
 
             var simulatorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.DeviceSimulatorPrefab);
             var bootstrap = new GameObject("Device Simulator Bootstrap (Editor only)").AddComponent<DeviceSimulatorBootstrap>();
@@ -105,7 +135,7 @@ namespace BasketArcade.EditorTools
                 .Cast<Object>().ToArray();
             SetArray(recall, "m_Hands", hands);
 
-            BuildBoards(out var scoreText, out var messageText, out var helpText, out var extraScores);
+            BuildBoards(layout, out var scoreText, out var messageText, out var helpText, out var extraScores);
 
             var audioObject = new GameObject("Hoop Audio");
             audioObject.transform.position = main.transform.position;
@@ -155,7 +185,7 @@ namespace BasketArcade.EditorTools
             var launcher = new GameObject("Throw Test Launcher (keys 1-6, 0 = all)");
             var point = new GameObject("Launch Point").transform;
             point.SetParent(launcher.transform, false);
-            point.position = CourtBuilder.Spawn + new Vector3(0f, 1.45f, 0.15f);
+            point.position = layout.Spawn + new Vector3(0f, 1.45f, 0.15f);
             var launcherComponent = launcher.AddComponent<ThrowTestLauncher>();
             SetField(launcherComponent, "m_Pool", pool);
             SetField(launcherComponent, "m_LaunchPoint", point);
@@ -166,23 +196,24 @@ namespace BasketArcade.EditorTools
             var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
             scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
-            Log("Quick Play scene (full-size court) built and added to Build Settings.");
+            Log(buzzer
+                ? "Quick Play scene built on the Buzzer Arena and added to Build Settings."
+                : "Quick Play scene (generated full-size court; Buzzer Arena files not found) built and added to Build Settings.");
         }
 
-        /// <summary>Walk anywhere in the arena, but not through the rack or under/behind either backboard.</summary>
-        static void ConfigureLocomotion(GameObject rig, Vector3 rackPosition)
+        /// <summary>Walk anywhere on the court and run-off, but not through the rack or under/behind either backboard.</summary>
+        static void ConfigureLocomotion(GameObject rig, Vector3 rackPosition, CourtLayout layout)
         {
             var locomotion = rig.GetComponent<StickLocomotion>();
             if (locomotion == null)
                 return;
             var so = new SerializedObject(locomotion);
-            so.FindProperty("m_Bounds").rectValue = CourtBuilder.WalkBounds;
+            so.FindProperty("m_Bounds").rectValue = layout.WalkBounds;
             var obstacles = so.FindProperty("m_Obstacles");
-            obstacles.arraySize = 3;
+            obstacles.arraySize = 1 + layout.Obstacles.Count;
             obstacles.GetArrayElementAtIndex(0).rectValue = Rect.MinMaxRect(rackPosition.x - 0.5f, rackPosition.z - 1.05f, rackPosition.x + 0.55f, rackPosition.z + 1.05f);
-            var nearBoard = CourtBuilder.RimZ + 0.25f;
-            obstacles.GetArrayElementAtIndex(1).rectValue = Rect.MinMaxRect(-1.1f, nearBoard, 1.1f, CourtBuilder.ArenaHalfZ);
-            obstacles.GetArrayElementAtIndex(2).rectValue = Rect.MinMaxRect(-1.1f, -CourtBuilder.ArenaHalfZ, 1.1f, -nearBoard);
+            for (var i = 0; i < layout.Obstacles.Count; i++)
+                obstacles.GetArrayElementAtIndex(i + 1).rectValue = layout.Obstacles[i];
             so.ApplyModifiedPropertiesWithoutUndo();
             PrefabUtility.RecordPrefabInstancePropertyModifications(locomotion);
         }
@@ -341,36 +372,61 @@ namespace BasketArcade.EditorTools
         /// Main scoreboard above the main hoop, a four-sided-style box hanging over centre court (two faces),
         /// a board above the far hoop, and the How To Play board beside the spawn point.
         /// </summary>
-        static void BuildBoards(out TextMeshPro scoreText, out TextMeshPro messageText, out TextMeshPro helpText, out TextMeshPro[] extraScores)
+        static void BuildBoards(CourtLayout layout, out TextMeshPro scoreText, out TextMeshPro messageText, out TextMeshPro helpText, out TextMeshPro[] extraScores)
         {
-            var z = CourtBuilder.RimZ;
-            SceneBuilder.Box("Scoreboard Panel (main)", null, new Vector3(0f, 4.5f, z + 0.45f), new Vector3(2.4f, 0.8f, 0.06f), "M_MetalDark");
-            scoreText = Text("Scoreboard Text", new Vector3(0f, 4.5f, z + 0.41f), Vector3.forward,
+            var z = layout.RimZ;
+            var y = layout.BoardPanelY;
+            // On the arena the panel sits above the shot clock, a little further back.
+            var back = layout.IsBuzzerArena ? 0.75f : 0.45f;
+            SceneBuilder.Box("Scoreboard Panel (main)", null, new Vector3(0f, y, z + back), new Vector3(2.4f, 0.8f, 0.06f), "M_MetalDark", null, !layout.IsBuzzerArena);
+            scoreText = Text("Scoreboard Text", new Vector3(0f, y, z + back - 0.04f), Vector3.forward,
                 new Vector2(2.3f, 0.72f), 3f, TextAlignmentOptions.Center);
             scoreText.text = "FREE PLAY\nSCORE 0";
 
-            messageText = Text("Message Text", new Vector3(0f, 5.4f, z + 0.3f), Vector3.forward,
+            messageText = Text("Message Text", new Vector3(0f, y + 0.9f, z + back - 0.15f), Vector3.forward,
                 new Vector2(4.5f, 0.8f), 6f, TextAlignmentOptions.Center);
             messageText.fontStyle = FontStyles.Bold;
             messageText.text = "GRAB A BALL!";
 
             var extras = new System.Collections.Generic.List<TextMeshPro>();
-            SceneBuilder.Box("Centre Scoreboard", null, new Vector3(0f, 6.2f, 0f), new Vector3(3.2f, 1.6f, 2.4f), "M_MetalDark", null, false);
-            SceneBuilder.Box("Centre Scoreboard Cable", null, new Vector3(0f, 7.5f, 0f), new Vector3(0.06f, 1.1f, 0.06f), "M_MetalDark", null, false);
-            extras.Add(Text("Centre Score (faces main end)", new Vector3(0f, 6.2f, 1.22f), Vector3.back,
-                new Vector2(3f, 1.4f), 5f, TextAlignmentOptions.Center));
-            extras.Add(Text("Centre Score (faces far end)", new Vector3(0f, 6.2f, -1.22f), Vector3.forward,
-                new Vector2(3f, 1.4f), 5f, TextAlignmentOptions.Center));
+            if (layout.IsBuzzerArena && layout.ScreenFaces.Count > 0)
+            {
+                // Live score on each (leaning) screen face of the arena's hanging scoreboard, on a dark backing in the
+                // same plane so it reads over the LED art.
+                var index = 0;
+                foreach (var (centre, normal, size) in layout.ScreenFaces)
+                {
+                    var width = size.x * 0.86f;
+                    var height = size.y * 0.82f;
+                    var screenBacking = SceneBuilder.Box($"Centre Score Backing {index}", null, centre + normal * 0.02f,
+                        new Vector3(width, height, 0.02f), "M_MetalDark", null, false);
+                    screenBacking.transform.rotation = Quaternion.LookRotation(normal, Vector3.up);
+                    var text = Text($"Centre Score {index}", centre + normal * 0.045f, -normal,
+                        new Vector2(width * 0.94f, height * 0.9f), 14f, TextAlignmentOptions.Center);
+                    text.transform.rotation = Quaternion.LookRotation(-normal, Vector3.up);
+                    extras.Add(text);
+                    index++;
+                }
+            }
+            else
+            {
+                SceneBuilder.Box("Centre Scoreboard", null, new Vector3(0f, 6.2f, 0f), new Vector3(3.2f, 1.6f, 2.4f), "M_MetalDark", null, false);
+                SceneBuilder.Box("Centre Scoreboard Cable", null, new Vector3(0f, 7.5f, 0f), new Vector3(0.06f, 1.1f, 0.06f), "M_MetalDark", null, false);
+                extras.Add(Text("Centre Score (faces main end)", new Vector3(0f, 6.2f, 1.22f), Vector3.back,
+                    new Vector2(3f, 1.4f), 5f, TextAlignmentOptions.Center));
+                extras.Add(Text("Centre Score (faces far end)", new Vector3(0f, 6.2f, -1.22f), Vector3.forward,
+                    new Vector2(3f, 1.4f), 5f, TextAlignmentOptions.Center));
+            }
 
-            SceneBuilder.Box("Scoreboard Panel (far)", null, new Vector3(0f, 4.5f, -(z + 0.45f)), new Vector3(2.4f, 0.8f, 0.06f), "M_MetalDark");
-            extras.Add(Text("Scoreboard Text (far)", new Vector3(0f, 4.5f, -(z + 0.41f)), Vector3.back,
+            SceneBuilder.Box("Scoreboard Panel (far)", null, new Vector3(0f, y, -(z + back)), new Vector3(2.4f, 0.8f, 0.06f), "M_MetalDark", null, !layout.IsBuzzerArena);
+            extras.Add(Text("Scoreboard Text (far)", new Vector3(0f, y, -(z + back - 0.04f)), Vector3.back,
                 new Vector2(2.3f, 0.72f), 3f, TextAlignmentOptions.Center));
             foreach (var extra in extras)
                 extra.text = scoreText.text;
             extraScores = extras.ToArray();
 
-            var helpPosition = new Vector3(-2.2f, 1.7f, CourtBuilder.Spawn.z + 1.7f);
-            var away = helpPosition - CourtBuilder.Spawn;
+            var helpPosition = new Vector3(-2.2f, 1.7f, layout.Spawn.z + 1.7f);
+            var away = helpPosition - layout.Spawn;
             away.y = 0f;
             var backing = SceneBuilder.Box("How To Play Board", null, helpPosition + away.normalized * 0.04f, new Vector3(1.8f, 1.55f, 0.04f), "M_MetalDark", null, false);
             backing.transform.rotation = Quaternion.LookRotation(away.normalized, Vector3.up);

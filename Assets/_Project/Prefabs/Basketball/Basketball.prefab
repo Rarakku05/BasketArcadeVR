@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 8878798621164338566}
   - component: {fileID: 1703384139186197880}
   - component: {fileID: 4749727567701438456}
+  - component: {fileID: 2273309429403379952}
   m_Layer: 0
   m_Name: Basketball
   m_TagString: Untagged
@@ -227,6 +228,21 @@ MonoBehaviour:
   m_MaxLinearVelocityDelta: 10
   m_MaxAngularVelocityDelta: 20
   m_ThrowSettings: {fileID: 11400000, guid: 8bd49f849bebaf5409d98acd595b2ae4, type: 2}
+--- !u!114 &2273309429403379952
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2399368954326167406}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab30d807ec3e0cb4f9ed3a7892071594, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BasketArcade.Runtime::BasketArcade.Basketball.BallSkin
+  m_Renderer: {fileID: 2940049226087634367}
+  m_Normal: {fileID: 2100000, guid: 9cc0308b3c5556a499ac2f66b9df8807, type: 2}
+  m_OnFire: {fileID: 2100000, guid: d0c5439620196f54f9c479be3016d523, type: 2}
 --- !u!1 &5658395645090833889
 GameObject:
   m_ObjectHideFlags: 0
@@ -254,8 +270,8 @@ Transform:
   m_GameObject: {fileID: 5658395645090833889}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.24, y: 0.24, z: 0.24}
+  m_LocalPosition: {x: -0, y: -0, z: -0}
+  m_LocalScale: {x: 1.005025, y: 1.005025, z: 1.005025}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 283405661211315899}
@@ -267,7 +283,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5658395645090833889}
-  m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+  m_Mesh: {fileID: 7426659330104529377, guid: 76a168ab464c6e74a9908dcc5c010860, type: 3}
 --- !u!23 &2940049226087634367
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -293,7 +309,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: bde273f4f19b35f4a8daa7efa60f7f45, type: 2}
+  - {fileID: 2100000, guid: 9cc0308b3c5556a499ac2f66b9df8807, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

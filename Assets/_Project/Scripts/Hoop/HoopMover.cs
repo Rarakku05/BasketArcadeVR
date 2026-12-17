@@ -17,6 +17,7 @@ namespace BasketArcade.Hoop
 
         Rigidbody m_Body;
         Vector3 m_Home;
+        Vector3 m_Axis = Vector3.right;
         bool m_Active;
         float m_Weight;
         float m_StartTime;
@@ -27,6 +28,10 @@ namespace BasketArcade.Hoop
         {
             m_Home = transform.position;
             m_Body = GetComponent<Rigidbody>();
+            // Slides along the hoop's own side axis (parallel to the baseline), whichever way the court runs.
+            var axis = Vector3.ProjectOnPlane(transform.right, Vector3.up);
+            if (axis.sqrMagnitude > 1e-4f)
+                m_Axis = axis.normalized;
         }
 
         public void StartMoving()
@@ -49,7 +54,7 @@ namespace BasketArcade.Hoop
         }
 
         Vector3 Offset(float time) =>
-            Vector3.right * (m_Amplitude * m_Weight * Mathf.Sin(2f * Mathf.PI * m_Frequency * (time - m_StartTime)));
+            m_Axis * (m_Amplitude * m_Weight * Mathf.Sin(2f * Mathf.PI * m_Frequency * (time - m_StartTime)));
 
         /// <summary>How far the hoop will have moved <paramref name="secondsAhead"/> from now.</summary>
         public Vector3 PredictOffset(float secondsAhead)

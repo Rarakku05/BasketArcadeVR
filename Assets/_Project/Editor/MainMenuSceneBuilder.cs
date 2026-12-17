@@ -64,16 +64,33 @@ namespace BasketArcade.EditorTools
             JapaneseFontBuilder.Ensure();
             CourtBuilder.BuildMaterials();
             EnsureFolder(Path.GetDirectoryName(ScenePath).Replace('\\', '/'));
+            var buzzer = BuzzerArenaSetup.Available;
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            SceneBuilder.BuildLighting();
-            BuildRoom();
+            // The title screen has its own place: the arena's Club Lounge, high above the court behind the glass,
+            // looking down on the court you play on. Without the arena files, a small neon room.
+            Vector3 standAt;
+            Quaternion facing;
+            if (buzzer)
+            {
+                BuzzerArenaSetup.BuildLighting(true);
+                var arena = BuzzerArenaSetup.BuildArena(false, out _);
+                LoungePose(arena.transform, out standAt, out facing);
+            }
+            else
+            {
+                SceneBuilder.BuildLighting();
+                BuildRoom();
+                standAt = Vector3.zero;
+                facing = Quaternion.identity;
+            }
 
             new GameObject("XR Interaction Manager").AddComponent<XRInteractionManager>();
             var rigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.RigPrefab);
             Check(rigPrefab != null, "Rig prefab found");
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(rigPrefab);
-            rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            rig.transform.SetPositionAndRotation(standAt, facing);
+            BuzzerArenaSetup.AddScreenFade(rig);
             var locomotion = rig.GetComponent<StickLocomotion>();
             if (locomotion != null)
             {
@@ -93,7 +110,7 @@ namespace BasketArcade.EditorTools
             eventSystem.AddComponent<XRUIInputModule>();
 
             var camera = rig.GetComponentInChildren<Camera>(true);
-            var canvas = BuildCanvas(camera, out var buttons, out var best, out var hint);
+            var canvas = BuildCanvas(camera, standAt, facing, buzzer, out var buttons, out var best, out var hint);
 
             var audio = canvas.gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;
@@ -124,7 +141,29 @@ namespace BasketArcade.EditorTools
             if (File.Exists(QuickPlaySceneBuilder.ScenePath))
                 scenes.Insert(1, new EditorBuildSettingsScene(QuickPlaySceneBuilder.ScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
-            Log("Main menu scene built and set as the first scene in Build Settings (Quick Play second).");
+            Log(buzzer
+                ? $"Main menu (title screen in the Buzzer Arena Club Lounge, player at {standAt}) built and set as the first scene in Build Settings (Quick Play second)."
+                : "Main menu scene built and set as the first scene in Build Settings (Quick Play second).");
+        }
+
+        /// <summary>
+        /// Where to stand in the Club Lounge: on its floor (the bottom of the Glass_Club railing), a couple of metres
+        /// back from the glass, facing the court.
+        /// </summary>
+        internal static void LoungePose(Transform arena, out Vector3 position, out Quaternion rotation)
+        {
+            var glass = BuzzerArenaSetup.Find(arena, "Glass_Club")?.GetComponent<Renderer>();
+            Check(glass != null, "Arena has Glass_Club");
+            var g = glass.bounds;
+            var toCourt = -Vector3.ProjectOnPlane(g.center, Vector3.up);
+            // Snap to the main axis the glass faces (it runs along one side of the court).
+            toCourt = Mathf.Abs(toCourt.x) > Mathf.Abs(toCourt.z)
+                ? new Vector3(Mathf.Sign(toCourt.x), 0f, 0f)
+                : new Vector3(0f, 0f, Mathf.Sign(toCourt.z));
+            var glassLine = new Vector3(g.center.x, 0f, g.center.z);
+            position = glassLine - toCourt * 2.4f;
+            position.y = g.min.y;
+            rotation = Quaternion.LookRotation(toCourt, Vector3.up);
         }
 
         static void BuildRoom()
@@ -187,7 +226,8 @@ namespace BasketArcade.EditorTools
             return gradient;
         }
 
-        static Canvas BuildCanvas(Camera camera, out Button[] buttons, out TextMeshProUGUI best, out TextMeshProUGUI hint)
+        static Canvas BuildCanvas(Camera camera, Vector3 standAt, Quaternion facing, bool lounge,
+            out Button[] buttons, out TextMeshProUGUI best, out TextMeshProUGUI hint)
         {
             var go = new GameObject("Main Menu Canvas", typeof(RectTransform));
             var canvas = go.AddComponent<Canvas>();
@@ -195,9 +235,11 @@ namespace BasketArcade.EditorTools
             canvas.worldCamera = camera;
             var rect = (RectTransform)go.transform;
             rect.sizeDelta = new Vector2(1600f, 900f);
-            rect.position = new Vector3(0f, 1.55f, 2.4f);
-            rect.rotation = Quaternion.identity;
-            rect.localScale = Vector3.one * 0.0016f;
+            // In the lounge the panel floats just inside the glass, a little smaller, so the court shows around it.
+            var distance = lounge ? 1.9f : 2.4f;
+            rect.position = standAt + facing * new Vector3(0f, lounge ? 1.5f : 1.55f, distance);
+            rect.rotation = facing; // a world-space canvas reads correctly when its forward points away from the viewer
+            rect.localScale = Vector3.one * (lounge ? 0.00125f : 0.0016f);
             go.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 3f;
             go.AddComponent<GraphicRaycaster>();
             go.AddComponent<TrackedDeviceGraphicRaycaster>();
@@ -209,21 +251,26 @@ namespace BasketArcade.EditorTools
             shade.color = new Color(0f, 0f, 0.05f, 0.35f);
             shade.raycastTarget = false;
 
-            // The background art already carries the BASKET ARCADE VR logo at the top.
+            // Title screen: the background art carries the big BASKET ARCADE VR logo at the top, one large PLAY
+            // button front and centre under it, then a row of smaller buttons.
             buttons = new[]
             {
-                MakeButton("Play Button", go.transform, new Vector2(-260f, -80f), new Vector2(480f, 120f), PlayColor, 64f),
-                MakeButton("Challenge Button", go.transform, new Vector2(260f, -80f), new Vector2(480f, 120f), ChallengeColor, 52f),
-                MakeButton("Assist Button", go.transform, new Vector2(-560f, -250f), new Vector2(340f, 90f), ButtonColor, 34f),
-                MakeButton("Language Button", go.transform, new Vector2(-190f, -250f), new Vector2(340f, 90f), ButtonColor, 34f),
-                MakeButton("Music Button", go.transform, new Vector2(190f, -250f), new Vector2(340f, 90f), ButtonColor, 34f),
-                MakeButton("Quit Button", go.transform, new Vector2(560f, -250f), new Vector2(340f, 90f), ButtonColor, 34f),
+                MakeButton("Play Button", go.transform, new Vector2(0f, -95f), new Vector2(640f, 150f), PlayColor, 84f),
+                MakeButton("Challenge Button", go.transform, new Vector2(-600f, -258f), new Vector2(290f, 92f), ChallengeColor, 34f),
+                MakeButton("Assist Button", go.transform, new Vector2(-300f, -258f), new Vector2(290f, 92f), ButtonColor, 32f),
+                MakeButton("Language Button", go.transform, new Vector2(0f, -258f), new Vector2(290f, 92f), ButtonColor, 32f),
+                MakeButton("Music Button", go.transform, new Vector2(300f, -258f), new Vector2(290f, 92f), ButtonColor, 32f),
+                MakeButton("Quit Button", go.transform, new Vector2(600f, -258f), new Vector2(290f, 92f), ButtonColor, 32f),
             };
+            // A bright outline on PLAY so it reads as the main action.
+            var outline = buttons[0].gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(1f, 0.85f, 0.4f, 0.9f);
+            outline.effectDistance = new Vector2(6f, -6f);
 
-            best = Label("Best Score", go.transform, new Vector2(0f, -355f), new Vector2(1200f, 70f), 46f);
+            best = Label("Best Score", go.transform, new Vector2(0f, -350f), new Vector2(1200f, 64f), 44f);
             best.fontStyle = FontStyles.Bold;
             best.color = new Color(1f, 0.85f, 0.3f);
-            hint = Label("Hint", go.transform, new Vector2(0f, -415f), new Vector2(1500f, 60f), 30f);
+            hint = Label("Hint", go.transform, new Vector2(0f, -408f), new Vector2(1500f, 56f), 28f);
             hint.color = new Color(0.85f, 0.9f, 1f);
             // English in the scene; the controller rewrites everything in the player's language at start.
             best.text = Loc.Format("menu.best", 0);

@@ -2,13 +2,24 @@
 
 A single-player VR basketball arcade game in a Japanese game-center setting, for Meta Quest 3 / 3S over PC VR (Quest Link / Air Link). Built with Unity 6000.3.15f1, URP, OpenXR and the XR Interaction Toolkit.
 
-**Current state: playable Quick Play** — main menu, full FIBA-size court with scoring, 60-second challenge, throw assist (incl. God Mode), English / Japanese UI, BGM and SFX. No online backend yet. See `DEVELOPMENT_LOG.md` for what is done and verified.
+**Current state: playable Quick Play in the Buzzer Arena** — title screen in the arena's club lounge, full FIBA-size court with scoring, 60-second challenge, throw assist (incl. God Mode), English / Japanese UI, BGM and SFX. No online backend yet. See `DEVELOPMENT_LOG.md` for what is done and verified.
 
 ## Quick start
 
 1. Open the folder in Unity Hub with **Unity 6000.3.15f1** (do not upgrade the editor).
 2. Open `Assets/_Project/Scenes/01_MainMenu/MainMenu.unity`.
 3. With a headset: start Quest Link or Air Link, make Meta Quest Link the active OpenXR runtime, then press Play.
+4. You start on the title screen, up in the club lounge looking down on the court. Point with either controller and pull the trigger:
+   **PLAY** fades to the court with the ball rack right beside you; **60s CHALLENGE** does the same and starts the 3-2-1 countdown.
+   (Pressing Play with `00_QuickPlay/QuickPlay.unity` open also works, for testing.)
+
+### The Buzzer Arena
+
+The court is the player-made **Buzzer Arena** (`Assets/_Project/Art/BuzzerArena`, see its `README.txt`; Blender and glTF sources in `Source~`, which Unity ignores).
+`Basket Arcade > Quick Play > Build and Open Quick Play Scene` and `Build Main Menu Scene` rebuild both scenes from it: URP materials,
+lightmap UVs, colliders, hoops at `POINT_Score_East/West`, player start at `POINT_PlayerStart`, nets that use their "Swish" blend shape,
+and the ball with its normal and ON FIRE skins. If the arena folder is missing, the builders fall back to the generated court.
+For a Quest-fast build, run `Basket Arcade > Quick Play > Bake Arena Lighting` once (takes a few minutes; the scenes also work unbaked).
 
 ### Controls (Quick Play)
 
@@ -27,7 +38,8 @@ A single-player VR basketball arcade game in a Japanese game-center setting, for
 
 ## Credits
 
-- Music, sound effects and textures were generated with Higgsfield.
+- Buzzer Arena (arena, hoops, balls and their textures) built by Ace (Rarakku05).
+- Music, sound effects and the earlier court textures were generated with Higgsfield.
 - Japanese text uses **Noto Sans JP**, licensed under the SIL Open Font License 1.1 (`Assets/_Project/Art/Fonts/NotoSansJP-OFL.txt`).
 
 ### Controls (physics test scene, `04_TestPhysics/TestPhysics.unity`)
