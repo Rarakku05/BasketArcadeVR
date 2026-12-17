@@ -57,6 +57,33 @@ namespace BasketArcade.EditorTools
                 Render(new Vector3(9f, 7f, -6f), new Vector3(0f, 3f, 4f), 75f, "03_court_overview.png", temporary);
                 Render(rim + new Vector3(1.4f, 0.6f, -2.2f), rim + Vector3.down * 0.2f, 55f, "04_main_hoop_closeup.png", temporary);
                 Render(start + Vector3.up * 1.6f, new Vector3(0f, 10.5f, 0f), 80f, "05_hanging_scoreboard.png", temporary);
+
+                // The arena screens are filled in at runtime: show a mid-challenge state for the pictures.
+                var presentation = Object.FindFirstObjectByType<Game.ArenaPresentation>();
+                if (presentation != null)
+                {
+                    var so = new SerializedObject(presentation);
+                    var jumbo = so.FindProperty("m_JumboTexts");
+                    for (var i = 0; i < jumbo.arraySize; i++)
+                    {
+                        var text = (TMPro.TMP_Text)jumbo.GetArrayElementAtIndex(i).objectReferenceValue;
+                        text.text = i % 2 == 0
+                            ? "<size=85%><color=#FFD54A>" + Game.GameClock.Format(42.3f) + "</color></size>\n<size=200%><b>37</b></size>\n" +
+                              "<size=60%>BEST 52   <color=#FF7A3A>x2 STREAK 4</color>   MADE 14/19</size>"
+                            : "<size=210%><b><color=#FFBF40>3 POINTER!</color></b></size>\n<size=90%>SCORE 37</size>";
+                        text.ForceMeshUpdate();
+                    }
+                    var clocks = so.FindProperty("m_ShotClockTexts");
+                    for (var i = 0; i < clocks.arraySize; i++)
+                    {
+                        var text = (TMPro.TMP_Text)clocks.GetArrayElementAtIndex(i).objectReferenceValue;
+                        text.text = "14";
+                        text.ForceMeshUpdate();
+                    }
+                    Render(start + Vector3.up * 1.6f, new Vector3(0f, 10.5f, 0f), 80f, "06_jumbotron_live.png", temporary);
+                    Render(start + Vector3.up * 1.7f, new Vector3(0f, 9.5f, -3f), 60f, "07_jumbotron_flash_side.png", temporary);
+                    Render(rim + new Vector3(0f, 0.5f, -3.2f), rim + Vector3.up * 1.6f, 50f, "08_shot_clock.png", temporary);
+                }
             }
             finally
             {

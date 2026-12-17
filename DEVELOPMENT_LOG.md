@@ -1,5 +1,15 @@
 # Development Log
 
+## 2026-12-17 — Live arena (game feel)
+
+- **Jumbotron** (TMP panels fitted to the hanging scoreboard's screen faces): game clock mm:ss.t (red under 10 s), big score, best, combo, made/attempts, and flashes for 3 POINTER!, ON FIRE!, MONEY BALL!, SWISH!, BUZZER BEATER!, NEW BEST! (EN / JA).
+- **24-second shot clocks** on both hoops (the main one moves with the hoop): count down while a ball is held, reset on release and on a basket, horn + flash at 0, combo lost, and −2 s in the 60s challenge.
+- **Buzzer beater**: a shot released before the buzzer that goes in within 3 s counts; the grade and best are re-settled.
+- **LED ribbons** scroll and pulse gold on a basket, red on a miss streak, fire colours while ON FIRE. **Arena lights** pulse gently (3 Hz) on big plays and dim with the court spots up during the countdown.
+- **Crowd**: ambience loop rising with the streak and the last 10 s, stomp chant at x2+ / last 10 s, roar on big plays, groan on clear misses, air horn at the buzzer. The crowd sounds load by name when they are in `Audio/SFX`; until then the cheer and buzzer are used and the loops stay silent.
+- **Confetti** from the jumbotron on 3-pointers, buzzer beaters and a new best. Stronger haptics on baskets, GO and the buzzer.
+- Tests: shot clock, clock formatting, buzzer-beater rule, new text in both languages, arena wiring (`ArenaRulesTests`).
+
 ## 2026-12-17 — Buzzer Arena and title screen
 
 - **Buzzer Arena** (Ace's model, `Art/BuzzerArena/`) is now the court in Quick Play: URP materials, hoops at `POINT_Score_*` with capsule rim colliders, backboard/stand colliders, net "Swish" blend shape (`NetSwish`), sliding main hoop, live jumbotron score, player start at `POINT_PlayerStart` with the ball rack in reach.

@@ -95,6 +95,14 @@ namespace BasketArcade.UI
             ["msg.grade"] = new[] { "GRADE {0}", "ランク {0}" },
             ["msg.language"] = new[] { "LANGUAGE: ENGLISH", "言語: 日本語" },
             ["msg.godNoBest"] = new[] { "GOD MODE: best not saved", "ゴッドモード: ベストは記録されません" },
+            ["msg.buzzerBeater"] = new[] { "BUZZER BEATER!", "ブザービーター！" },
+            ["msg.shotClock"] = new[] { "SHOT CLOCK!", "ショットクロック！" },
+            ["msg.shotClockPenalty"] = new[] { "-{0}s", "-{0}秒" },
+
+            // Jumbotron flashes
+            ["jumbo.threePointer"] = new[] { "3 POINTER!", "スリーポイント！" },
+            ["jumbo.onFire"] = new[] { "ON FIRE!", "ファイヤー！" },
+            ["jumbo.money"] = new[] { "MONEY BALL!", "マネーボール！" },
 
             // Scoreboard
             ["board.getReady"] = new[] { "GET READY", "よーい…" },

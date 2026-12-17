@@ -91,7 +91,42 @@ namespace BasketArcade.Game
 
         InputAction m_StartAction, m_AssistAction, m_LanguageAction, m_MenuAction;
         AudioClip m_Swish, m_Clank, m_Beep, m_Go, m_Buzzer, m_Chime;
+        readonly Dictionary<Ball, float> m_ReleasedAt = new Dictionary<Ball, float>();
+        readonly Dictionary<Ball, int> m_MissedShot = new Dictionary<Ball, int>();
+        float m_RoundEndedAt = float.NegativeInfinity;
         readonly Dictionary<HoopScoreDetector, Action<Ball, int>> m_ScoreHandlers = new Dictionary<HoopScoreDetector, Action<Ball, int>>();
+
+        // ---------- Public state and events (arena screens, crowd, lights) ----------
+
+        /// <summary>What a basket was worth and why, for the arena presentation.</summary>
+        public struct BasketInfo
+        {
+            public int points, total, multiplier;
+            public bool swish, money, comboUp, buzzerBeater;
+            public Vector3 hoop;
+        }
+
+        public event Action<BasketInfo> Basket;
+        /// <summary>A released shot came down on the floor without scoring or touching the rim/board first.</summary>
+        public event Action<Ball> ShotMissed;
+        public event Action CountdownStarted;
+        public event Action RoundStarted;
+        /// <summary>The challenge buzzer; true when the score is a new best.</summary>
+        public event Action<bool> RoundEnded;
+
+        public int Score => m_Score;
+        public int Best => m_Best;
+        public int Made => m_Made;
+        public int Attempts => m_Attempts;
+        public int Streak => m_Streak;
+        public string LastGrade => m_LastGrade;
+        public bool IsCountdown => m_Phase == Phase.Countdown;
+        public bool IsPlaying => m_Phase == Phase.Playing;
+        public bool IsFinished => m_Phase == Phase.Finished;
+        public float CountdownLeft => m_Phase == Phase.Countdown ? Mathf.Max(0f, m_PhaseEnd - Time.time) : 0f;
+        public float TimeLeft => m_Phase == Phase.Playing ? Mathf.Max(0f, m_PhaseEnd - Time.time) : 0f;
+        /// <summary>Seconds taken off the challenge clock for a shot-clock violation.</summary>
+        public const float ShotClockPenalty = 2f;
         readonly Dictionary<Ball, float> m_LastBounce = new Dictionary<Ball, float>();
         Coroutine m_MessageRoutine, m_NetRoutine;
         Vector3 m_NetScale = Vector3.one;
@@ -300,7 +335,7 @@ namespace BasketArcade.Game
                 m_Vfx.SetMoneyBall(ball, money);
         }
 
-        int Multiplier => m_Streak >= m_SuperStreak ? 3 : m_Streak >= m_FireStreak ? 2 : 1;
+        public int Multiplier => m_Streak >= m_SuperStreak ? 3 : m_Streak >= m_FireStreak ? 2 : 1;
 
         void OnStartPressed(InputAction.CallbackContext _) => StartRound();
 
@@ -323,6 +358,28 @@ namespace BasketArcade.Game
             if (m_Rack != null)
                 m_Rack.ResetRack();
             UpdateFire();
+            Refresh();
+            CountdownStarted?.Invoke();
+        }
+
+        /// <summary>
+        /// The 24 s shot clock ran out while a ball was held: the streak ends and, in the challenge, 2 seconds come
+        /// off the game clock. Public for the arena shot clocks and tests.
+        /// </summary>
+        public void ShotClockViolation()
+        {
+            if (!CountsNow)
+                return;
+            var penalty = m_Phase == Phase.Playing;
+            if (penalty)
+                m_PhaseEnd -= ShotClockPenalty;
+            m_Streak = 0;
+            UpdateFire();
+            Pulse(1f, 0.35f);
+            var text = Loc.Get("msg.shotClock");
+            if (penalty)
+                text += "\n<size=70%>" + Loc.Format("msg.shotClockPenalty", ShotClockPenalty.ToString("0")) + "</size>";
+            ShowMessage(text, new Color(1f, 0.3f, 0.25f), 1.8f);
             Refresh();
         }
 
@@ -354,7 +411,9 @@ namespace BasketArcade.Game
                         m_Phase = Phase.Playing;
                         m_PhaseEnd = Time.time + m_RoundLength;
                         Play(m_Go, 0.9f);
+                        Pulse(0.7f, 0.15f);
                         ShowMessage(Loc.Get("msg.go"), new Color(0.4f, 1f, 0.5f), 1f);
+                        RoundStarted?.Invoke();
                     }
                     Refresh();
                     break;
@@ -381,15 +440,24 @@ namespace BasketArcade.Game
         void EndRound()
         {
             m_Phase = Phase.Finished;
+            m_RoundEndedAt = Time.time;
             if (m_HoopMover != null)
                 m_HoopMover.StopMoving();
             if (m_Music != null)
                 m_Music.Duck(3f);
             Play(m_Buzzer, 1f);
-            Pulse(0.8f, 0.4f);
+            Pulse(1f, 0.5f);
             m_Streak = 0;
             UpdateFire();
-            var godRound = m_GodUsed || ThrowAssistSetting.IsGodMode;
+            var newBest = SettleScore(out var godRound);
+            AnnounceResult(newBest, godRound, null);
+            RoundEnded?.Invoke(newBest);
+        }
+
+        /// <summary>Saves a new best (unless God Mode was used) and sets the grade. True when it is a new best.</summary>
+        bool SettleScore(out bool godRound)
+        {
+            godRound = m_GodUsed || ThrowAssistSetting.IsGodMode;
             var newBest = !godRound && m_Score > m_Best;
             if (newBest)
             {
@@ -397,9 +465,16 @@ namespace BasketArcade.Game
                 try { PlayerPrefs.SetInt(BestKey, m_Best); PlayerPrefs.Save(); } catch { /* best score is a convenience */ }
             }
             m_LastGrade = GradeFor(m_Score, m_GradeThresholds);
+            return newBest;
+        }
+
+        void AnnounceResult(bool newBest, bool godRound, string prefix)
+        {
             var head = Loc.Get(newBest ? "msg.newBest" : "msg.timeUp");
             var grade = Loc.Format("msg.grade", m_LastGrade);
             var message = $"{head} {m_Score}\n{grade}";
+            if (prefix != null)
+                message = prefix + "\n" + message;
             if (godRound)
                 message += "\n<size=55%><color=#FFD54A>" + Loc.Get("msg.godNoBest") + "</color></size>";
             ShowMessage(message, GradeColor(m_LastGrade), 5f);
@@ -422,6 +497,10 @@ namespace BasketArcade.Game
 
         void OnReleased(Ball ball, ReleaseResult _)
         {
+            m_ReleasedAt[ball] = Time.time;
+            // Shots still in the air at the buzzer get a few seconds to drop before a new throw clears the board.
+            if (m_Phase == Phase.Finished && Time.time - m_RoundEndedAt <= BuzzerBeater.Grace)
+                return;
             if (m_Phase == Phase.Finished)
             {
                 // First throw after a round: back to free play with a clean board (the best score stays).
@@ -477,6 +556,7 @@ namespace BasketArcade.Game
             var position = ball.Body.position;
             if (!isRim && !isBoard)
             {
+                CheckClearMiss(ball, position);
                 // Floor (and anything else) bounce: volume by speed, at most every 0.08 s per ball.
                 if (speed < 0.5f || m_BounceClip == null)
                     return;
@@ -493,11 +573,41 @@ namespace BasketArcade.Game
                 PlayAt(m_BoardClip, position, Mathf.Clamp01(speed / 5f));
         }
 
+        /// <summary>
+        /// A real shot (thrown, not dropped) that first comes down low on the floor without scoring is a clear miss:
+        /// the crowd groans. Reported once per shot.
+        /// </summary>
+        void CheckClearMiss(Ball ball, Vector3 position)
+        {
+            if (!CountsNow || ball.ShotId == 0 || position.y > 0.5f)
+                return;
+            if (m_MissedShot.TryGetValue(ball, out var missed) && missed == ball.ShotId)
+                return;
+            if (m_ResolvedShot.TryGetValue(ball, out var resolved) && resolved == ball.ShotId)
+                return;
+            if (!m_ReleasedAt.TryGetValue(ball, out var releasedAt) || Time.time - releasedAt < 0.3f)
+                return;
+            if (ball.LastRelease.linearVelocity.magnitude < 2.5f)
+                return;
+            m_MissedShot[ball] = ball.ShotId;
+            ShotMissed?.Invoke(ball);
+        }
+
         void OnScored(Ball ball, int points, HoopScoreDetector detector)
         {
             var hoop = detector != null && detector.Rim != null ? detector.Rim.position : transform.position;
             var wasMultiplier = Multiplier;
-            if (!CountsNow)
+            var buzzerBeater = false;
+            if (m_Phase == Phase.Finished)
+            {
+                // Released before the buzzer and in within the grace time: it counts.
+                if (!m_ReleasedAt.TryGetValue(ball, out var releasedAt) || !BuzzerBeater.Counts(releasedAt, m_RoundEndedAt, Time.time))
+                    return;
+                if (m_ResolvedShot.TryGetValue(ball, out var done) && done == ball.ShotId)
+                    return;
+                buzzerBeater = true;
+            }
+            else if (!CountsNow)
                 return;
             m_ResolvedShot[ball] = ball.ShotId;
             var swish = !(m_TouchedShot.TryGetValue(ball, out var touched) && touched == ball.ShotId);
@@ -534,9 +644,28 @@ namespace BasketArcade.Game
                 PlayAt(m_Chime, hoop, 0.9f);
             if (multiplier > wasMultiplier && multiplier > 1)
                 Play(m_FireClip, 0.9f);
-            Pulse(onFire ? 0.8f : 0.6f, 0.12f);
+            var bigPlay = points == 3 || swish || money || onFire || buzzerBeater;
+            Pulse(bigPlay ? 1f : 0.75f, buzzerBeater ? 0.5f : bigPlay ? 0.25f : 0.15f);
             if (detector == m_Detector)
                 BounceNet();
+
+            var info = new BasketInfo
+            {
+                points = points, total = total, multiplier = multiplier, swish = swish, money = money,
+                comboUp = multiplier > wasMultiplier && multiplier > 1, buzzerBeater = buzzerBeater, hoop = hoop,
+            };
+
+            if (buzzerBeater)
+            {
+                // The buzzer already sounded: re-settle the result with these points in it.
+                var newBest = SettleScore(out var godRound);
+                AnnounceResult(newBest, godRound, $"<color=#FF5A4A>{Loc.Get("msg.buzzerBeater")}</color> +{total}");
+                if (m_Vfx != null)
+                    m_Vfx.PlayBasket(points, true, $"+{total}", new Color(1f, 0.35f, 0.25f), hoop);
+                Refresh();
+                Basket?.Invoke(info);
+                return;
+            }
 
             var label = $"+{total}";
             if (points == 3) label += "  " + Loc.Get("msg.three");
@@ -554,6 +683,7 @@ namespace BasketArcade.Game
                 m_Vfx.PlayBasket(points, big, $"+{total}", popupColor, hoop);
             }
             Refresh();
+            Basket?.Invoke(info);
         }
 
         void Refresh()

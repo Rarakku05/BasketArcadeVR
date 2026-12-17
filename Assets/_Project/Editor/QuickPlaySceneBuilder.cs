@@ -181,6 +181,9 @@ namespace BasketArcade.EditorTools
             SetField(game, "m_FireClip", GeneratedAssets.Sfx("SFX_OnFire"));
             SetField(game, "m_GrabClip", GeneratedAssets.Sfx("SFX_Grab"));
 
+            if (buzzer)
+                BuildPresentation(arena, game, pool, mainRoot, other, extraScores);
+
             // Keyboard test throws (1-6, 0) so the scene can be checked without a headset.
             var launcher = new GameObject("Throw Test Launcher (keys 1-6, 0 = all)");
             var point = new GameObject("Launch Point").transform;
@@ -349,6 +352,88 @@ namespace BasketArcade.EditorTools
             go.transform.localPosition = (from + to) * 0.5f;
             go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, direction.normalized);
             go.transform.localScale = new Vector3(0.007f, direction.magnitude * 0.5f, 0.007f);
+        }
+
+        /// <summary>
+        /// Buzzer Arena game feel: the hanging jumbotron faces become the live game screen (score, clock, flashes),
+        /// both hoop shot clocks show the 24 s clock, the LED ribbons and arena lights react to play, the crowd is
+        /// wired in (any crowd sound not in the project is skipped, with SFX_Cheer / SFX_Buzzer as fallbacks) and
+        /// confetti falls from the jumbotron.
+        /// </summary>
+        static void BuildPresentation(GameObject arena, QuickPlayGame game, BasketballPool pool, GameObject mainRoot,
+            HoopScoreDetector other, TextMeshPro[] extraScores)
+        {
+            var presentation = new GameObject("Arena Presentation").AddComponent<ArenaPresentation>();
+            SetField(presentation, "m_Game", game);
+            SetField(presentation, "m_Pool", pool);
+
+            // The jumbotron faces leave the plain scoreboard text to the presentation.
+            var jumbo = extraScores.Where(t => t != null && t.name.StartsWith("Centre Score ")).ToArray();
+            SetArray(game, "m_ExtraScoreTexts", extraScores.Except(jumbo).Cast<Object>().ToArray());
+            foreach (var text in jumbo)
+            {
+                text.fontSizeMax = 30f;
+                text.text = "FREE PLAY\n<size=200%><b>0</b></size>";
+            }
+            SetArray(presentation, "m_JumboTexts", jumbo.Cast<Object>().ToArray());
+            var backings = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(r => r.name.StartsWith("Centre Score Backing")).OrderBy(r => r.name).ToArray();
+            SetArray(presentation, "m_JumboBackings", backings.Cast<Object>().ToArray());
+
+            // Shot clocks: a black face and the number on the court side of each hoop's clock box. They hang from the
+            // hoop root, so the main hoop's clock moves with it.
+            var clocks = new System.Collections.Generic.List<TextMeshPro>();
+            // (BuildHoop moved the hoop parts out of the arena, under each hoop's root.)
+            foreach (var clock in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                         .Where(r => r.name.EndsWith("_ShotClock")).OrderBy(r => r.name))
+            {
+                var b = clock.bounds;
+                var away = b.center.z >= 0f ? 1f : -1f; // the face looks back toward centre court
+                var faceZ = away > 0f ? b.min.z : b.max.z;
+                var face = SceneBuilder.Box($"{clock.name} Face", null, new Vector3(b.center.x, b.center.y, faceZ - away * 0.006f),
+                    new Vector3(b.size.x * 0.9f, b.size.y * 0.86f, 0.008f), "M_MetalDark", null, false);
+                face.transform.SetParent(clock.transform.parent, true);
+                var text = Text($"{clock.name} Display", new Vector3(b.center.x, b.center.y, faceZ - away * 0.012f), Vector3.forward * away,
+                    new Vector2(b.size.x * 0.86f, b.size.y * 0.82f), 12f, TextAlignmentOptions.Center);
+                text.transform.SetParent(clock.transform.parent, true);
+                text.color = new Color(1f, 0.25f, 0.15f);
+                text.fontStyle = FontStyles.Bold;
+                text.text = "24";
+                clocks.Add(text);
+            }
+            Check(clocks.Count == 2, "Two shot clocks found");
+            SetArray(presentation, "m_ShotClockTexts", clocks.Cast<Object>().ToArray());
+
+            var renderers = arena.GetComponentsInChildren<Renderer>(true);
+            var ribbons = renderers.Where(r => r.name.StartsWith("LED_Ribbon")).ToArray();
+            var glows = renderers.Where(r => r.name.StartsWith("Arena_Lights_Glow")).ToArray();
+            foreach (var r in ribbons.Concat(glows))
+            {
+                // They change at runtime: keep them out of static batching (still lightmapped).
+                var flags = GameObjectUtility.GetStaticEditorFlags(r.gameObject) & ~StaticEditorFlags.BatchingStatic;
+                GameObjectUtility.SetStaticEditorFlags(r.gameObject, flags);
+            }
+            SetArray(presentation, "m_Ribbons", ribbons.Cast<Object>().ToArray());
+            SetArray(presentation, "m_Glows", glows.Cast<Object>().ToArray());
+            var lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+            SetArray(presentation, "m_CourtLights", lights.Where(l => l.type == LightType.Spot).OrderBy(l => l.name).Cast<Object>().ToArray());
+            SetField(presentation, "m_Sun", lights.FirstOrDefault(l => l.type == LightType.Directional));
+
+            var board = renderers.FirstOrDefault(r => r.name == "Scoreboard_Body");
+            if (board != null)
+            {
+                var origin = new GameObject("Confetti Origin").transform;
+                origin.position = new Vector3(board.bounds.center.x, board.bounds.min.y - 0.3f, board.bounds.center.z);
+                SetField(presentation, "m_ConfettiOrigin", origin);
+            }
+            SetField(presentation, "m_ConfettiMaterial", ParticleMaterial(VfxAlphaPath, false));
+
+            SetField(presentation, "m_Ambience", GeneratedAssets.Sfx("SFX_CrowdAmbience"));
+            SetField(presentation, "m_Chant", GeneratedAssets.Sfx("SFX_CrowdStompChant"));
+            SetField(presentation, "m_Roar", GeneratedAssets.Sfx("SFX_CrowdRoar") ?? GeneratedAssets.Sfx("SFX_Cheer"));
+            SetField(presentation, "m_Groan", GeneratedAssets.Sfx("SFX_CrowdGroan"));
+            SetField(presentation, "m_AirHorn", GeneratedAssets.Sfx("SFX_AirHorn"));
+            SetField(presentation, "m_HornFallback", GeneratedAssets.Sfx("SFX_Buzzer"));
         }
 
         static TextMeshPro Text(string name, Vector3 position, Vector3 forward, Vector2 size, float maxFont, TextAlignmentOptions alignment)

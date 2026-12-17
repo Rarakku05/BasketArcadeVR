@@ -41,7 +41,8 @@ namespace BasketArcade.EditorTools
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!(AssetImporter.GetAtPath(path) is AudioImporter importer))
                     continue;
-                var music = path.StartsWith(MusicFolder);
+                // Music and the long crowd loops stream in stereo; short effects are decompressed mono.
+                var music = path.StartsWith(MusicFolder) || path.EndsWith("SFX_CrowdAmbience.mp3") || path.EndsWith("SFX_CrowdStompChant.mp3");
                 var settings = importer.defaultSampleSettings;
                 var loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
                 var quality = music ? 0.6f : 0.7f;
