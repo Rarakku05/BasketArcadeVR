@@ -21,25 +21,69 @@ lightmap UVs, colliders, hoops at `POINT_Score_East/West`, player start at `POIN
 and the ball with its normal and ON FIRE skins. If the arena folder is missing, the builders fall back to the generated court.
 For a Quest-fast build, run `Basket Arcade > Quick Play > Bake Arena Lighting` once (takes a few minutes; the scenes also work unbaked).
 
+## How to play
+
+The same instructions are in the game: **HOW TO PLAY** on the title screen, and the board beside the player start.
+
+### Title screen
+
+**PLAY** opens the mode select: **PRACTICE** (free shooting, no timer), **60s CHALLENGE**, and **1 vs 1 / 3 vs 3 / 5 vs 5** against AI bots (bot difficulty EASY / NORMAL / HARD).
+**SETTINGS**: language English / 日本語 (applies at once, saved), music on/off, auto dribble on/off. **HOW TO PLAY** shows the controls and rules.
+
 ### Controls (Quick Play)
 
-| Action | Quest controller |
-| --- | --- |
-| Grab / throw a ball | Grip (either hand), release to throw |
-| Recall the ball to your hand | Trigger with an empty hand |
-| Walk | Left thumbstick |
-| Turn | Right thumbstick |
-| Cycle throw assist (incl. God Mode) | Right thumbstick click |
-| Switch language (EN / JA) | Left thumbstick click |
-| Start 60-second challenge | B or X |
-| Reset the ball rack | A |
-| Back to main menu | Left Menu, short press |
-| Store standing eye height | Left Menu, hold |
+| Action | Quest controller | Keyboard (editor) |
+| --- | --- | --- |
+| Grab a ball | Grip near the ball (either hand) | Device simulator |
+| Shoot | Swing toward the hoop and let go of Grip | Device simulator; 1-6 / 0 test throws |
+| Call the ball to your hand | Trigger with an empty hand (not in matches) | F (left) / R (right) |
+| Jump (and dunk: hold the ball over the rim) | A | Space |
+| Walk / turn 45° | Left thumbstick / right thumbstick left-right | WASD |
+| Start the 60-second challenge | B or X | Enter |
+| Reset the ball rack | Hold A for 1 s | Backspace |
+| **ZONE** (when the wrist meter is full) | Right thumbstick click | Tab |
+| Auto dribble on/off | SETTINGS | G |
+| Language English / 日本語 | Left thumbstick click (or SETTINGS) | L |
+| Back to the title screen | Left Menu, short press | Esc |
+| Set your standing height | Left Menu, hold 1 s | |
 
+### Scoring, ZONE and modes
+
+- **2 points** inside the 3-point line, **3 points** behind it (and from the corners). Either hoop counts in PRACTICE and the CHALLENGE. A **DUNK** shakes the rim and the board.
+- **Combo:** 3 baskets in a row = **ON FIRE x2**, 6 in a row = **x3**. A miss ends the combo. **MONEY BALL:** every 5th rack ball is gold and worth double.
+- **ZONE:** the meter on your left wrist charges over 60 s, each basket takes 10 s off. Click the right stick when it's full: a yellow shockwave sweeps the arena, the ZONE music starts, the ball is on fire and **every shot is perfect until the ZONE music ends** (about 69 s, or sooner if the game ends; in PRACTICE, click again to stop early). The wrist meter drains to show the time left. Then it recharges.
+- **60s CHALLENGE:** 60 seconds; 3 in a row = **+5 s**; the hoop moves for the last 20 s; a shot still in the air at the buzzer counts. Grades **S 60+, A 40+, B 20+**. The crowd counts down the last 10 seconds.
+- **1 vs 1 / 3 vs 3 / 5 vs 5:** one **2:00 quarter** against AI bots. Tip-off at centre, you play for HOME and attack the main hoop. **24 s shot clock** (14 s after an offensive rebound), inbounds after baskets and out of bounds, shooting fouls give free throws, a tie goes to a 30 s overtime. The jumbotron shows HOME vs AWAY, the game clock, shot clock and team fouls, then **FINAL** with the result and the MVP. B / Enter: rematch. The crowd cheers every basket.
+- **Results and leaderboard:** when a match or a challenge ends, a **RESULTS** panel pops up in front of you (score, your FG / 3PT / REB / AST / dunks / ZONE, MVP and the box score; or score, made, best streak and grade). A laser keyboard opens under it: type a name (English letters, or **KANA** for hiragana / katakana with ゛ ゜ and small kana), up to 12 characters, and press **OK**. **SKIP** or an empty name is saved as **Anonymous** (名無しプレイヤー in Japanese). Then **B** plays again, **Y** goes to the mode select, **Menu** to the title. The title screen shows the **LEADERBOARD** on the right with a tab per mode (60s, 1 vs 1, 3 vs 3, 5 vs 5), top 10 each; matches rank wins first, then the winning margin. Scores are kept on this device (`Leaderboards/*.json` in the app's persistent data folder); the store sits behind `ILeaderboardStore`, so Unity Gaming Services Leaderboards can be added later.
+
+### あそびかた（日本語）
+
+タイトル画面の **プレイ** でモードを選びます: **練習**（時間制限なし）、**60秒チャレンジ**、AIボットとの **1 vs 1 / 3 vs 3 / 5 vs 5**（ボットの強さ かんたん / ふつう / むずかしい）。**設定** で言語（English / 日本語）、音楽、オートドリブルを切り替えられます。
+
+| 操作 | Quest コントローラー |
+| --- | --- |
+| ボールをつかむ / シュート | ボールの近くでグリップ / ゴールに向かって振ってグリップを離す |
+| ボールを手元に呼ぶ | 手が空いている時にトリガー（試合中は使えません） |
+| ジャンプ（ボールをリングの上で持つとダンク） | A |
+| 移動 / 向きを変える | 左スティック / 右スティック左右（45°） |
+| 60秒チャレンジ開始 | B か X |
+| ボールラックをリセット | A を1秒長押し |
+| **ゾーン**（手首のメーターが満タンの時） | 右スティック押し込み |
+| 言語 English / 日本語 | 左スティック押し込み（または設定） |
+| タイトルに戻る / 身長合わせ | 左メニューボタン 短押し / 1秒長押し |
+
+- 3ポイントラインの内側から **2点**、外側（コーナーも）から **3点**。3連続で **ファイヤー x2**、6連続で **x3**。5個に1個の **マネーボール** は得点2倍。
+- **ゾーン:** 60秒でたまり、ゴールごとに10秒短くなります。発動すると黄色い衝撃波が会場に広がり、ゾーン専用の音楽が流れ、**ゾーンBGMが終わるまで（約69秒、先に試合が終わればそこまで）全部のシュートが入ります**（練習ではもう一度押すと早めに終了）。残り時間は手首のメーターが減っていくことで分かります。
+- **60秒チャレンジ:** 3連続で **+5秒**、残り20秒でゴールが動きます。残り10秒は観客がカウントダウン。ランク **S 60+ / A 40+ / B 20+**。
+- **1 vs 1 / 3 vs 3 / 5 vs 5:** **2分1クォーター** の試合。ティップオフから始まり、**24秒ショットクロック**（オフェンスリバウンドで14秒）、得点後とアウトオブバウンズはスローイン、シューティングファウルはフリースロー、同点なら30秒の延長戦。最後に **試合終了** の画面で勝敗とMVPを表示します。
+- **リザルトとランキング:** 試合やチャレンジが終わると、目の前に **リザルト** が出ます。その下のキーボードで名前を入力（英字、または **かな** でひらがな・カタカナ、12文字まで）して **決定**。**スキップ** か空欄なら **名無しプレイヤー** として記録されます。タイトル画面の右側の **ランキング** でモードごと（60秒 / 1対1 / 3対3 / 5対5）のトップ10が見られます。記録はこの端末に保存されます（あとでオンライン対応予定）。
 ## Credits
 
 - Buzzer Arena (arena, hoops, balls and their textures) built by Ace (Rarakku05).
-- Music, sound effects and the earlier court textures were generated with Higgsfield.
+- Made by Raku Studios in collaboration with WACOM.
+- Music, sound effects, the anime arena textures, VFX sheets and the ZONE icon were generated with Higgsfield. Ace supplied the ZONE activation sound, the ZONE music, the ZONE swish, the net swish, the backboard hit, the ball bounce, the buzzer and the start horn (freesound.org community recordings for the last three). The crowd countdown was generated with ElevenLabs Music via Higgsfield.
+- **Bot player model** (optional): put Ace's model at `Assets/_Project/Art/Characters/Bot/Player_Bot.fbx` (or `.prefab`), Humanoid rig, about 1.95 m. Name the jersey / shorts materials with "Jersey", "Shorts", "Team" or "Uniform" so they take the team colour. An Animator gets the parameters `Speed` (float), `HasBall`, `Contesting` and `Jump` (bools) when it has them. Rebuild the Quick Play scene; without the model the bots stay capsules.
+- **Crowd sounds to supply** (Ace is designing them): put `SFX_CrowdAmbience.mp3`, `SFX_CrowdRoar.mp3`, `SFX_CrowdGroan.mp3`, `SFX_AirHorn.mp3` and `SFX_CrowdStompChant.mp3` in `Assets/_Project/Audio/SFX` and rebuild the Quick Play scene; until then generated stand-ins play.
 - Japanese text uses **Noto Sans JP**, licensed under the SIL Open Font License 1.1 (`Assets/_Project/Art/Fonts/NotoSansJP-OFL.txt`).
 
 ### Controls (physics test scene, `04_TestPhysics/TestPhysics.unity`)

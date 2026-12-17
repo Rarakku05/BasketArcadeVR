@@ -236,13 +236,25 @@ namespace BasketArcade.Tests.EditMode
         }
 
         [Test]
-        public void AssistLevels_HaveTheExpectedStrengths()
+        public void Assist_IsAlwaysEasy_UnlessZoneIsOn()
         {
-            Assert.AreEqual(ThrowAssistSetting.EasyStrength, ThrowAssistSetting.StrengthFor(ThrowAssistLevel.Easy));
-            Assert.AreEqual(ThrowAssistSetting.NormalStrength, ThrowAssistSetting.StrengthFor(ThrowAssistLevel.Normal));
-            Assert.AreEqual(0f, ThrowAssistSetting.StrengthFor(ThrowAssistLevel.Off));
-            Assert.Greater(ThrowAssistSetting.EasyStrength, ThrowAssistSetting.NormalStrength);
-            Assert.AreEqual(ThrowAssistLevel.Easy, ThrowAssistSetting.Default);
+            ThrowAssistSetting.ResetCache();
+            try
+            {
+                Assert.AreEqual(ThrowAssistLevel.Easy, ThrowAssistSetting.Level);
+                Assert.AreEqual(0.8f, ThrowAssistSetting.Strength, 1e-6f);
+                Assert.IsFalse(ThrowAssistSetting.IsGodMode);
+                ThrowAssistSetting.GodModeArmed = true;
+                Assert.AreEqual(ThrowAssistLevel.GodMode, ThrowAssistSetting.Level);
+                Assert.IsTrue(ThrowAssistSetting.IsGodMode);
+                ThrowAssistSetting.GodModeArmed = false;
+                Assert.AreEqual(ThrowAssistLevel.Easy, ThrowAssistSetting.Level, "back to EASY after the ZONE basket");
+                Assert.AreEqual(2, System.Enum.GetValues(typeof(ThrowAssistLevel)).Length, "no NORMAL / OFF levels");
+            }
+            finally
+            {
+                ThrowAssistSetting.ResetCache();
+            }
         }
 
         [Test]

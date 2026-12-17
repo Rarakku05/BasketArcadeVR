@@ -125,14 +125,84 @@ namespace BasketArcade.Tests.EditMode
         }
 
         [Test]
-        public void AssistCycle_GoesThroughGodModeAfterOff()
+        public void Zone_IsNamedZoneInBothLanguages()
         {
-            Assert.AreEqual(ThrowAssistLevel.Normal, ThrowAssistSetting.Next(ThrowAssistLevel.Easy));
-            Assert.AreEqual(ThrowAssistLevel.Off, ThrowAssistSetting.Next(ThrowAssistLevel.Normal));
-            Assert.AreEqual(ThrowAssistLevel.GodMode, ThrowAssistSetting.Next(ThrowAssistLevel.Off));
-            Assert.AreEqual(ThrowAssistLevel.Easy, ThrowAssistSetting.Next(ThrowAssistLevel.GodMode));
-            Assert.AreEqual("GOD MODE", Loc.Get(ThrowAssistSetting.LabelKey(ThrowAssistLevel.GodMode), Language.English));
-            Assert.AreEqual("ゴッドモード", Loc.Get(ThrowAssistSetting.LabelKey(ThrowAssistLevel.GodMode), Language.Japanese));
+            Assert.AreEqual("ZONE", Loc.Get(ThrowAssistSetting.LabelKey(ThrowAssistLevel.GodMode), Language.English));
+            Assert.AreEqual("ゾーン", Loc.Get(ThrowAssistSetting.LabelKey(ThrowAssistLevel.GodMode), Language.Japanese));
+        }
+    }
+
+    public class ZoneSkillTests
+    {
+        [Test]
+        public void Zone_StartsPartChargedAndChargesOverTime()
+        {
+            var zone = new BasketArcade.Game.ZoneSkill();
+            Assert.AreEqual(BasketArcade.Game.ZoneSkill.State.Charging, zone.Current);
+            Assert.AreEqual(30f, zone.Remaining, 1e-4f);
+            Assert.AreEqual(0.5f, zone.Charge, 1e-4f);
+            Assert.IsFalse(zone.Activate(), "not ready yet");
+            Assert.IsFalse(zone.Tick(29f));
+            Assert.IsTrue(zone.Tick(1f), "READY on the step it fills");
+            Assert.IsTrue(zone.IsReady);
+            Assert.AreEqual(1f, zone.Charge);
+            Assert.IsFalse(zone.Tick(5f), "no second READY");
+        }
+
+        [Test]
+        public void Zone_BasketsCutTheCooldown()
+        {
+            var zone = new BasketArcade.Game.ZoneSkill(60f);
+            for (var i = 0; i < 5; i++)
+                Assert.IsFalse(zone.OnBasket());
+            Assert.AreEqual(10f, zone.Remaining, 1e-4f);
+            Assert.IsTrue(zone.OnBasket(), "the 6th basket fills it");
+            Assert.IsTrue(zone.IsReady);
+        }
+
+        [Test]
+        public void Zone_StaysOnUntilTheGameEnds_ThenTheFullCooldown()
+        {
+            var zone = new BasketArcade.Game.ZoneSkill(0f);
+            Assert.IsTrue(zone.IsReady);
+            Assert.IsTrue(zone.Activate());
+            Assert.IsTrue(zone.IsActive);
+            Assert.IsFalse(zone.Activate(), "already on");
+            Assert.IsFalse(zone.Tick(100f), "time does not run while ZONE is on");
+            Assert.IsFalse(zone.OnBasket(), "baskets do not charge it while on");
+            Assert.IsTrue(zone.IsActive, "stays on (ball on fire) until the game ends");
+            zone.Consume();
+            Assert.AreEqual(BasketArcade.Game.ZoneSkill.State.Charging, zone.Current);
+            Assert.AreEqual(60f, zone.Remaining, 1e-4f, "about a minute");
+            Assert.AreEqual(0f, zone.Charge, 1e-4f);
+        }
+
+        [Test]
+        public void Zone_EndsWhenItsMusicEnds_AndTheMeterDrains()
+        {
+            var zone = new BasketArcade.Game.ZoneSkill(0f);
+            Assert.IsTrue(zone.Activate(68.7f));
+            Assert.AreEqual(1f, zone.Charge, 1e-4f, "full at the start");
+            Assert.IsFalse(zone.TickActive(30f));
+            Assert.AreEqual(38.7f, zone.ActiveRemaining, 1e-3f);
+            Assert.AreEqual(38.7f / 68.7f, zone.Charge, 1e-3f, "the wrist meter drains");
+            Assert.IsTrue(zone.TickActive(40f), "the music is over");
+            Assert.IsTrue(zone.IsActive, "the game then calls Consume (EndZone)");
+            Assert.IsFalse(zone.TickActive(1f), "only reports the end once");
+            zone.Consume();
+            Assert.AreEqual(60f, zone.Remaining, 1e-4f, "full cooldown");
+            Assert.AreEqual(0f, zone.ActiveRemaining);
+        }
+
+        [Test]
+        public void Zone_LastsExactlyTheLengthOfTheZoneMusic()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(BasketArcade.EditorTools.QuickPlaySceneBuilder.ScenePath);
+            var game = Object.FindFirstObjectByType<BasketArcade.Game.QuickPlayGame>();
+            var music = new UnityEditor.SerializedObject(game).FindProperty("m_ZoneMusic").objectReferenceValue as AudioClip;
+            Assert.IsNotNull(music);
+            Assert.AreEqual(music.length, game.ZoneDuration, 1e-4f);
+            Assert.Greater(game.ZoneDuration, 30f);
         }
     }
 

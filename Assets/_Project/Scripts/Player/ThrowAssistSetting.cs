@@ -1,112 +1,58 @@
 using System;
 using BasketArcade.UI;
-using UnityEngine;
 
 namespace BasketArcade.Player
 {
     public enum ThrowAssistLevel
     {
-        Off = 0,
-        Normal = 1,
+        /// <summary>The game's throw assist: always on.</summary>
         Easy = 2,
-        /// <summary>Every real throw is replaced with a perfect one that swishes. Scores don't count toward BEST.</summary>
+        /// <summary>ZONE skill armed: the next throw is replaced with a perfect one that swishes.</summary>
         GodMode = 3
     }
 
     /// <summary>
-    /// The player's throw assist option (EASY / NORMAL / OFF / GOD MODE), stored between sessions. Default EASY.
+    /// Throw assist. EASY is part of the game and always on (no setting). ZONE is a skill
+    /// (<see cref="BasketArcade.Game.ZoneSkill"/>): while it is armed every throw is a perfect one.
     /// </summary>
     public static class ThrowAssistSetting
     {
-        const string k_PrefsKey = "BasketArcade.ThrowAssist";
-        public const ThrowAssistLevel Default = ThrowAssistLevel.Easy;
-
         public const float EasyStrength = 0.8f;
-        public const float NormalStrength = 0.4f;
 
-        static ThrowAssistLevel? s_Level;
+        static bool s_GodModeArmed;
 
+        /// <summary>Raised when ZONE is armed or used up.</summary>
         public static event Action<ThrowAssistLevel> Changed;
 
-        public static ThrowAssistLevel Level
+        /// <summary>True while the ZONE skill is active: throws are perfect until a basket uses it up.</summary>
+        public static bool GodModeArmed
         {
-            get
+            get => s_GodModeArmed;
+            set
             {
-                if (!s_Level.HasValue)
-                {
-                    var stored = (int)Default;
-                    try { stored = PlayerPrefs.GetInt(k_PrefsKey, (int)Default); } catch { /* prefs are a convenience */ }
-                    s_Level = Enum.IsDefined(typeof(ThrowAssistLevel), stored) ? (ThrowAssistLevel)stored : Default;
-                }
-                return s_Level.Value;
+                if (s_GodModeArmed == value)
+                    return;
+                s_GodModeArmed = value;
+                Changed?.Invoke(Level);
             }
         }
 
-        public static bool IsGodMode => Level == ThrowAssistLevel.GodMode;
+        public static ThrowAssistLevel Level => s_GodModeArmed ? ThrowAssistLevel.GodMode : ThrowAssistLevel.Easy;
 
-        /// <summary>Blend strength toward the ideal throw for the current level (0 = off). God Mode uses its own solver.</summary>
+        public static bool IsGodMode => s_GodModeArmed;
+
+        /// <summary>Blend strength toward the ideal throw (ZONE uses its own solver).</summary>
         public static float Strength => StrengthFor(Level);
 
-        public static float StrengthFor(ThrowAssistLevel level)
-        {
-            switch (level)
-            {
-                case ThrowAssistLevel.Easy: return EasyStrength;
-                case ThrowAssistLevel.Normal: return NormalStrength;
-                case ThrowAssistLevel.GodMode: return 1f;
-                default: return 0f;
-            }
-        }
+        public static float StrengthFor(ThrowAssistLevel level) => level == ThrowAssistLevel.GodMode ? 1f : EasyStrength;
 
         /// <summary>Localization key of a level's name.</summary>
-        public static string LabelKey(ThrowAssistLevel level)
-        {
-            switch (level)
-            {
-                case ThrowAssistLevel.Easy: return "assist.easy";
-                case ThrowAssistLevel.Normal: return "assist.normal";
-                case ThrowAssistLevel.GodMode: return "assist.god";
-                default: return "assist.off";
-            }
-        }
+        public static string LabelKey(ThrowAssistLevel level) => level == ThrowAssistLevel.GodMode ? "assist.god" : "assist.easy";
 
         /// <summary>The level's name in the current language.</summary>
         public static string Label(ThrowAssistLevel level) => Loc.Get(LabelKey(level));
 
-        public static void Set(ThrowAssistLevel level)
-        {
-            if (s_Level.HasValue && s_Level.Value == level)
-                return;
-            s_Level = level;
-            try
-            {
-                PlayerPrefs.SetInt(k_PrefsKey, (int)level);
-                PlayerPrefs.Save();
-            }
-            catch { /* prefs are a convenience */ }
-            Changed?.Invoke(level);
-        }
-
-        /// <summary>EASY → NORMAL → OFF → GOD MODE → EASY.</summary>
-        public static ThrowAssistLevel Next(ThrowAssistLevel level)
-        {
-            switch (level)
-            {
-                case ThrowAssistLevel.Easy: return ThrowAssistLevel.Normal;
-                case ThrowAssistLevel.Normal: return ThrowAssistLevel.Off;
-                case ThrowAssistLevel.Off: return ThrowAssistLevel.GodMode;
-                default: return ThrowAssistLevel.Easy;
-            }
-        }
-
-        public static ThrowAssistLevel Cycle()
-        {
-            var next = Next(Level);
-            Set(next);
-            return next;
-        }
-
-        /// <summary>Forgets the cached value (used by tests).</summary>
-        public static void ResetCache() => s_Level = null;
+        /// <summary>Disarms ZONE (used by tests and on scene start).</summary>
+        public static void ResetCache() => GodModeArmed = false;
     }
 }

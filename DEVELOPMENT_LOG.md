@@ -1,5 +1,16 @@
 # Development Log
 
+## 2026-12-18 — Matches vs bots, ZONE, settings and the anime look
+
+- **PLAY → mode select**: PRACTICE, 60s CHALLENGE, and **1 vs 1 / 3 vs 3 / 5 vs 5 against AI bots** (EASY / NORMAL / HARD). **SETTINGS** on the title screen: language English / 日本語 (instant, saved), music, auto dribble. HOW TO PLAY panel. Credit line "Made by Raku Studios in collaboration with WACOM".
+- **Matches** (`Scripts/Match`): one 2:00 quarter, tip-off, possessions both ways (HOME attacks the main hoop), 24 s shot clock (14 s on an offensive rebound), inbounds after baskets and out of bounds, shooting fouls with free throws, buzzer beaters, 30 s overtime on a tie, FINAL board with W/L and MVP (pts / reb / ast). Capsule bots pass, drive, shoot (solver plus a skill-based miss), rebound, defend and dribble. The crowd cheers every basket, whichever team scores.
+- **ZONE** (was God Mode): a skill on a 60 s cooldown (−10 s per basket) shown on a wrist meter with Ace's icon. Activating it sends a yellow shockwave across the arena with Ace's activation sound, crossfades to Ace's ZONE music and makes every shot perfect with a burning ball **until the game ends** (Practice: press again). Ace's swish plays for ZONE baskets. EASY is the only throw assist.
+- **Body**: procedural hand models that curl with grip and trigger, jump on A (≈1.1 m, frame-rate independent), dunks that bend the rim and shake the board, auto dribble (G toggles).
+- **Last 10 seconds**: a giant number on the jumbotron and the crowd chanting each number (chant sliced per number by `CrowdCountdownSlicer`).
+- **Sound**: Ace's net recording cut to the normal swish (`SwishSlicer`, ±5% pitch), Ace's backboard hit (volume by impact, ±5% pitch, 0.12 s cooldown), generated GUI click.
+- **Anime look**: Higgsfield banners, LED screens, court logo and ball skin (resized to the original texture sizes), VFX sheets in `Art/VFX/Anime`.
+- Tests: match rules, ZONE skill and audio wiring, shockwave, jump/dunk/dribble maths, countdown, title-screen translation coverage, settings panel, credit.
+- **Later the same day:** Ace's ball bounce (3 single bounces from the dribble recording, random pick, ±5% pitch), buzzer and start horn (trimmed, -1 dB), the big-crowd countdown per number. **ZONE ends when its music ends** (one play of BGM_Zone; the wrist meter drains). **Results panel** in front of you after a match or challenge, with FG / 3PT / dunks / box score. **Leaderboard** on the right of the title screen (60s, 1v1, 3v3, 5v5; top 10; local JSON behind `ILeaderboardStore`), **laser keyboard** for the name (ABC / かな, 12 chars, Anonymous / 名無しプレイヤー). Bots pick up Ace's model from `Art/Characters/Bot` when it is there.
 ## 2026-12-17 — Live arena (game feel)
 
 - **Jumbotron** (TMP panels fitted to the hanging scoreboard's screen faces): game clock mm:ss.t (red under 10 s), big score, best, combo, made/attempts, and flashes for 3 POINTER!, ON FIRE!, MONEY BALL!, SWISH!, BUZZER BEATER!, NEW BEST! (EN / JA).

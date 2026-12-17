@@ -218,6 +218,32 @@ namespace BasketArcade.Basketball
             return release.estimateValid;
         }
 
+        /// <summary>
+        /// Takes the ball out of the hand and launches it with the given release instead of the hand's throw
+        /// (the dunk: the ball is slammed down through the ring). Returns false if the ball is not held.
+        /// </summary>
+        public bool ReleaseWith(ReleaseResult release)
+        {
+            if (!isSelected || interactionManager == null)
+                return false;
+            var haptics = m_TrackedInteractor != null ? FindHaptics(m_TrackedInteractor) : null;
+            m_SuppressRelease = true;
+            try
+            {
+                interactionManager.CancelInteractableSelection((IXRSelectInteractable)this);
+            }
+            finally
+            {
+                m_SuppressRelease = false;
+            }
+            m_TrackedInteractor = null;
+            // Applied in Detach once the rigidbody is dynamic again, like a normal throw.
+            m_PendingRelease = release;
+            m_HasPendingRelease = true;
+            m_ReleasingHaptics = haptics;
+            return true;
+        }
+
         /// <summary>Forces the ball out of any hand without throwing it (used when resetting the rack).</summary>
         public void ForceRelease()
         {

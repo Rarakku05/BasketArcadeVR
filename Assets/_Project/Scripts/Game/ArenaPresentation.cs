@@ -48,6 +48,12 @@ namespace BasketArcade.Game
         [SerializeField, Range(0f, 1f)] float m_AmbienceVolume = 0.22f;
         [SerializeField, Range(0f, 1f)] float m_ChantVolume = 0.45f;
 
+        [Header("Final 10 seconds")]
+        [Tooltip("One tick per second of the last 10.")]
+        [SerializeField] AudioClip m_Tick;
+        [Tooltip("Optional crowd chanting each number: element 0 = ONE .. element 9 = TEN. Played on the second the clock shows it, so it stays in sync when the clock stops.")]
+        [SerializeField] AudioClip[] m_CountClips = System.Array.Empty<AudioClip>();
+
         readonly ShotClock m_ShotClock = new ShotClock();
         readonly List<Ball> m_Balls = new List<Ball>();
         readonly Dictionary<TMP_Text, TMP_FontAsset> m_OriginalFonts = new Dictionary<TMP_Text, TMP_FontAsset>();
@@ -70,6 +76,45 @@ namespace BasketArcade.Game
         int m_MissStreak;
         float m_LightLevel = 1f;
         string m_LastJumbo, m_LastShotClock;
+
+        readonly FinalCountdown m_Final = new FinalCountdown();
+        TextMeshPro m_ViewNumber;
+        float m_NumberAt = float.NegativeInfinity;
+        System.Func<float> m_ClockLeft;
+        System.Func<bool> m_ClockRunning;
+
+        /// <summary>A match replaces the jumbotron board (HOME vs AWAY) when set.</summary>
+        public System.Func<string> JumboOverride { get; set; }
+        /// <summary>A match runs its own shot clock and shows it here when set.</summary>
+        public System.Func<string> ShotClockOverride { get; set; }
+
+        /// <summary>A big moment on the jumbotron, with the crowd and confetti. Public for the match director.</summary>
+        public void Show(string flash, Color color, float seconds, float roar = 0f, int confetti = 0)
+        {
+            Flash(flash, color, seconds);
+            if (roar > 0f)
+                Play(m_Roar, roar);
+            if (confetti > 0)
+                EmitConfetti(confetti);
+            m_StrobeUntil = Time.time + Mathf.Min(1f, seconds * 0.5f);
+        }
+
+        public void PlayHorn() => Play(m_AirHorn != null ? m_AirHorn : m_HornFallback, 1f);
+        public void PlayGroan() => Play(m_Groan, 0.7f);
+
+        /// <summary>The number of the final countdown on show (10 .. 0), or -1.</summary>
+        public int FinalNumber => m_Final.Current;
+
+        /// <summary>Lets another game mode (a match) drive the final countdown. Default: the 60s challenge.</summary>
+        public void SetClock(System.Func<float> timeLeft, System.Func<bool> running)
+        {
+            m_ClockLeft = timeLeft;
+            m_ClockRunning = running;
+            m_Final.Reset();
+        }
+
+        float ClockLeft => m_ClockLeft != null ? m_ClockLeft() : m_Game != null && m_Game.IsPlaying ? m_Game.TimeLeft : float.PositiveInfinity;
+        bool ClockRunning => m_ClockRunning != null ? m_ClockRunning() : m_Game != null && m_Game.IsPlaying;
 
         public ShotClock ShotClock => m_ShotClock;
         public bool IsFlashing => Time.time < m_FlashUntil;
@@ -122,6 +167,7 @@ namespace BasketArcade.Game
                 m_Game.CountdownStarted += OnCountdown;
                 m_Game.RoundStarted += OnRoundStarted;
                 m_Game.RoundEnded += OnRoundEnded;
+                m_Game.ZoneActivated += OnZone;
             }
             Loc.Changed += OnLanguage;
         }
@@ -135,6 +181,7 @@ namespace BasketArcade.Game
                 m_Game.CountdownStarted -= OnCountdown;
                 m_Game.RoundStarted -= OnRoundStarted;
                 m_Game.RoundEnded -= OnRoundEnded;
+                m_Game.ZoneActivated -= OnZone;
             }
             Loc.Changed -= OnLanguage;
             foreach (var ball in m_Balls)
@@ -187,10 +234,11 @@ namespace BasketArcade.Game
             m_MissStreak = 0;
             m_GoldUntil = Time.time + 1.2f;
 
-            var big = info.points == 3 || info.swish || info.money || info.comboUp || info.buzzerBeater;
+            var big = info.points == 3 || info.swish || info.money || info.comboUp || info.buzzerBeater || info.dunk;
             string flash;
             Color color;
             if (info.buzzerBeater) { flash = Loc.Get("msg.buzzerBeater"); color = new Color(1f, 0.3f, 0.2f); }
+            else if (info.dunk) { flash = Loc.Get("msg.dunk"); color = new Color(1f, 0.55f, 0.1f); }
             else if (info.money) { flash = Loc.Get("jumbo.money"); color = new Color(1f, 0.82f, 0.2f); }
             else if (info.comboUp && info.multiplier > 1) { flash = Loc.Get("jumbo.onFire"); color = new Color(1f, 0.45f, 0.15f); }
             else if (info.points == 3) { flash = Loc.Get("jumbo.threePointer"); color = new Color(1f, 0.75f, 0.25f); }
@@ -205,8 +253,8 @@ namespace BasketArcade.Game
             }
             if (info.buzzerBeater)
                 Play(m_AirHorn, 1f);
-            if (info.points == 3 || info.buzzerBeater)
-                EmitConfetti(info.buzzerBeater ? 400 : 160);
+            if (info.points == 3 || info.buzzerBeater || info.dunk)
+                EmitConfetti(info.buzzerBeater ? 400 : info.dunk ? 260 : 160);
         }
 
         void OnMissed(Ball ball)
@@ -222,6 +270,14 @@ namespace BasketArcade.Game
         }
 
         void OnCountdown() => m_ShotClock.Reset();
+
+        void OnZone()
+        {
+            Flash(Loc.Get("jumbo.zone"), new Color(1f, 0.4f, 0.1f), 1.8f);
+            m_GoldUntil = Time.time + 0.9f; // the ribbons flash gold as the shockwave passes
+            Play(m_Roar, 0.7f);
+            m_StrobeUntil = Time.time + 0.6f;
+        }
 
         void OnRoundStarted() => m_StrobeUntil = Time.time + 0.5f;
 
@@ -274,7 +330,7 @@ namespace BasketArcade.Game
             }
             var countdown = m_Game != null && m_Game.IsCountdown;
             var live = m_Game == null || !(countdown || m_Game.IsFinished);
-            if (m_ShotClock.Tick(Time.deltaTime, holding && live))
+            if (ShotClockOverride == null && m_ShotClock.Tick(Time.deltaTime, holding && live))
                 ShotClockViolation();
 
             UpdateShotClocks();
@@ -282,12 +338,88 @@ namespace BasketArcade.Game
             UpdateRibbons();
             UpdateLights(countdown);
             UpdateCrowd();
+            UpdateFinalCountdown();
+        }
+
+        // ---------- Final 10 seconds ----------
+
+        void UpdateFinalCountdown()
+        {
+            var left = ClockLeft;
+            var running = ClockRunning;
+            var reached = m_Final.Update(left, running);
+            if (reached >= 0)
+                OnFinalNumber(reached);
+
+            UpdateViewNumber();
+        }
+
+        void OnFinalNumber(int number)
+        {
+            m_NumberAt = Time.time;
+            m_LastJumbo = null;
+            if (number > 0)
+            {
+                var chant = number <= m_CountClips.Length ? m_CountClips[number - 1] : null;
+                Play(m_Tick, chant != null ? 0.35f : number <= 3 ? 1f : 0.7f);
+                Play(chant, 1f);
+                m_StrobeUntil = Mathf.Max(m_StrobeUntil, Time.time + (number <= 3 ? 0.35f : 0.15f));
+            }
+            else
+            {
+                // Zero: the game sounds the buzzer; the crowd erupts.
+                Play(m_Roar, 1f);
+                m_StrobeUntil = Time.time + 1f;
+            }
+        }
+
+        void UpdateViewNumber()
+        {
+            var number = m_Final.Current;
+            var show = number > 0;
+            if (show && m_ViewNumber == null)
+                m_ViewNumber = MakeViewNumber();
+            if (m_ViewNumber == null)
+                return;
+            m_ViewNumber.gameObject.SetActive(show);
+            if (!show)
+                return;
+            // Anime pop: punches in big on every new number, then settles.
+            var age = Time.time - m_NumberAt;
+            var punch = 1f + 0.6f * Mathf.Exp(-age * 9f) * Mathf.Cos(age * 22f);
+            m_ViewNumber.transform.localScale = Vector3.one * punch;
+            m_ViewNumber.text = number.ToString();
+            var color = number <= 3 ? new Color(1f, 0.25f, 0.2f) : new Color(1f, 0.85f, 0.3f);
+            color.a = Mathf.Lerp(1f, 0.55f, Mathf.Clamp01(age / 0.9f));
+            m_ViewNumber.color = color;
+        }
+
+        TextMeshPro MakeViewNumber()
+        {
+            var camera = Camera.main;
+            if (camera == null)
+                return null;
+            var go = new GameObject("Final Countdown (view)");
+            go.transform.SetParent(camera.transform, false);
+            // High in view so it never hides the hoop; TMP reads correctly facing away from the viewer.
+            go.transform.localPosition = new Vector3(0f, 0.32f, 1.4f);
+            go.transform.localRotation = Quaternion.identity;
+            var text = go.AddComponent<TextMeshPro>();
+            text.alignment = TextAlignmentOptions.Center;
+            text.fontSize = 3.2f;
+            text.fontStyle = FontStyles.Bold;
+            text.outlineWidth = 0.25f;
+            text.outlineColor = new Color32(40, 10, 0, 255);
+            text.rectTransform.sizeDelta = new Vector2(1.2f, 0.6f);
+            text.enableWordWrapping = false;
+            return text;
         }
 
         void UpdateShotClocks()
         {
             var flashing = Time.time < m_ShotClockFlashUntil;
-            var text = flashing && Mathf.Repeat(Time.time * 4f, 1f) < 0.5f ? "" : m_ShotClock.Display;
+            var text = ShotClockOverride != null ? ShotClockOverride() :
+                flashing && Mathf.Repeat(Time.time * 4f, 1f) < 0.5f ? "" : m_ShotClock.Display;
             if (text == m_LastShotClock)
                 return;
             m_LastShotClock = text;
@@ -304,16 +436,25 @@ namespace BasketArcade.Game
                 return;
             string text;
             Color backing;
-            if (IsFlashing)
+            if (m_Final.Current > 0 && ClockLeft > 0f)
+            {
+                // The final countdown takes over the screen: one giant number.
+                var age = Time.time - m_NumberAt;
+                var red = m_Final.Current <= 3;
+                text = $"<size=330%><b><color={(red ? "#FF3A2A" : "#FFD54A")}>{m_Final.Current}</color></b></size>\n" +
+                       (JumboOverride != null ? "" : $"<size=80%>{Loc.Get("board.score")} {m_Game.Score}</size>");
+                backing = Color.Lerp(red ? new Color(0.45f, 0.02f, 0.02f) : new Color(0.25f, 0.18f, 0f), Color.black, Mathf.Clamp01(age * 2f));
+            }
+            else if (IsFlashing)
             {
                 var pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 10f);
                 text = $"<size=210%><b><color=#{ColorUtility.ToHtmlStringRGB(m_FlashColor)}>{m_FlashText}</color></b></size>\n" +
-                       $"<size=90%>{Loc.Get("board.score")} {m_Game.Score}</size>";
+                       (JumboOverride != null ? "" : $"<size=90%>{Loc.Get("board.score")} {m_Game.Score}</size>");
                 backing = Color.Lerp(Color.black, m_FlashColor * 0.35f, pulse);
             }
             else
             {
-                text = JumbotronText();
+                text = JumboOverride != null ? JumboOverride() : JumbotronText();
                 backing = Color.black;
             }
             if (text != m_LastJumbo)
@@ -350,7 +491,8 @@ namespace BasketArcade.Game
             var combo = g.Multiplier > 1 ? $"<color=#FF7A3A>x{g.Multiplier} {Loc.Get("board.streak")} {g.Streak}</color>" : $"{Loc.Get("board.streak")} {g.Streak}";
             return $"<size=85%>{clock}</size>\n" +
                    $"<size=200%><b>{g.Score}</b></size>\n" +
-                   $"<size=60%>{Loc.Get("board.best")} {g.Best}   {combo}   {Loc.Get("board.made")} {g.Made}/{g.Attempts}</size>";
+                   $"<size=60%>{Loc.Get("board.best")} {g.Best}   {combo}   {Loc.Get("board.made")} {g.Made}/{g.Attempts}</size>\n" +
+                   $"<size=55%><color={(g.Skill.IsActive ? "#FF7A3A" : g.Skill.IsReady ? "#FFD54A" : "#7FD8FF")}>{g.ZoneText()}</color></size>";
         }
 
         void UpdateRibbons()

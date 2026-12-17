@@ -215,7 +215,7 @@ namespace BasketArcade.Tests.PlayMode
             SetGrip(hand, true);
             yield return WaitUntilSelected(grab, hand);
             yield return MoveHand(hand.transform, Vector3.up, 0.5f);
-            yield return new WaitForSeconds(0.2f); // hold still
+            yield return new WaitForSeconds(0.35f); // hold still, longer than the 0.2 s peak window
 
             SetGrip(hand, false);
             for (var i = 0; i < 3; i++)

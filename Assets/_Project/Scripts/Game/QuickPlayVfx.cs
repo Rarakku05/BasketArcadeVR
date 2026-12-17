@@ -171,11 +171,13 @@ namespace BasketArcade.Game
             var ball = fx.ball;
             var active = ball != null && ball.gameObject.activeInHierarchy;
             var moving = active && ball.State != BasketballState.Ready;
-            var fire = moving && m_OnFire;
+            // ZONE: the ball in hand (and the shot in the air) is on fire until the ZONE basket goes in.
+            var zone = moving && ThrowAssistSetting.GodModeArmed;
+            var fire = moving && (m_OnFire || zone);
             var sparkle = active && fx.money;
             // The ON FIRE skin shows on every ball (in the rack and in hand too) while the streak lasts.
             if (fx.skin != null && active)
-                fx.skin.SetOnFire(m_OnFire);
+                fx.skin.SetOnFire(m_OnFire || zone);
             // A God Mode shot leaves a gold trail while it flies.
             var god = active && ball.State == BasketballState.Free && ball.LastRelease.wasGodMode &&
                       Time.time - ball.LastReleaseTime < 3f;

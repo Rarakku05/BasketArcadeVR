@@ -64,5 +64,24 @@ namespace BasketArcade.UI
             Debug.LogWarning("[BasketArcade] No Japanese font found: add one at Resources/" + ResourcePath + ".");
             return null;
         }
+
+        /// <summary>
+        /// Sets the font of every text under <paramref name="root"/>: the Japanese font in Japanese, the default one in
+        /// English. Texts in <paramref name="always"/> (player names, which may be typed in kana) always get the
+        /// Japanese font when there is one.
+        /// </summary>
+        public static void Apply(GameObject root, params TMP_Text[] always)
+        {
+            if (root == null)
+                return;
+            var japanese = Get();
+            foreach (var text in root.GetComponentsInChildren<TMP_Text>(true))
+            {
+                var useJapanese = japanese != null && (Loc.IsJapanese || System.Array.IndexOf(always, text) >= 0);
+                var font = useJapanese ? japanese : TMP_Settings.defaultFontAsset;
+                if (font != null && text.font != font)
+                    text.font = font;
+            }
+        }
     }
 }

@@ -24,6 +24,7 @@
                 { "name": "TrackingState", "type": "Value", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f04", "expectedControlType": "Integer", "processors": "", "interactions": "", "initialStateCheck": true },
                 { "name": "Select", "type": "Button", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f05", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
                 { "name": "SelectValue", "type": "Value", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f06", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "TriggerValue", "type": "Value", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f08", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": true },
                 { "name": "Haptic", "type": "PassThrough", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f07", "expectedControlType": "", "processors": "", "interactions": "", "initialStateCheck": false }
             ],
             "bindings": [
@@ -32,6 +33,7 @@
                 { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f13", "path": "<XRController>{LeftHand}/trackingState", "interactions": "", "processors": "", "groups": "", "action": "TrackingState", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f14", "path": "<XRController>{LeftHand}/{GripButton}", "interactions": "", "processors": "", "groups": "", "action": "Select", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f15", "path": "<XRController>{LeftHand}/{Grip}", "interactions": "", "processors": "", "groups": "", "action": "SelectValue", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f17", "path": "<XRController>{LeftHand}/{Trigger}", "interactions": "", "processors": "", "groups": "", "action": "TriggerValue", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "7a1d4b2f-5c8e-4b63-8e1f-2b3c4d5e6f16", "path": "<XRController>{LeftHand}/{Haptic}", "interactions": "", "processors": "", "groups": "", "action": "Haptic", "isComposite": false, "isPartOfComposite": false }
             ]
         },
@@ -44,6 +46,7 @@
                 { "name": "TrackingState", "type": "Value", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a04", "expectedControlType": "Integer", "processors": "", "interactions": "", "initialStateCheck": true },
                 { "name": "Select", "type": "Button", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a05", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
                 { "name": "SelectValue", "type": "Value", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a06", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": true },
+                { "name": "TriggerValue", "type": "Value", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a08", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": true },
                 { "name": "Haptic", "type": "PassThrough", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a07", "expectedControlType": "", "processors": "", "interactions": "", "initialStateCheck": false }
             ],
             "bindings": [
@@ -52,6 +55,7 @@
                 { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a13", "path": "<XRController>{RightHand}/trackingState", "interactions": "", "processors": "", "groups": "", "action": "TrackingState", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a14", "path": "<XRController>{RightHand}/{GripButton}", "interactions": "", "processors": "", "groups": "", "action": "Select", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a15", "path": "<XRController>{RightHand}/{Grip}", "interactions": "", "processors": "", "groups": "", "action": "SelectValue", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a17", "path": "<XRController>{RightHand}/{Trigger}", "interactions": "", "processors": "", "groups": "", "action": "TriggerValue", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "8b2e5c3a-6d9f-4c74-9f2a-3c4d5e6f7a16", "path": "<XRController>{RightHand}/{Haptic}", "interactions": "", "processors": "", "groups": "", "action": "Haptic", "isComposite": false, "isPartOfComposite": false }
             ]
         },
@@ -70,7 +74,7 @@
                 { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b13", "path": "<XRController>{LeftHand}/{SecondaryButton}", "interactions": "", "processors": "", "groups": "", "action": "ToggleSeated", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b14", "path": "<Keyboard>/f2", "interactions": "", "processors": "", "groups": "", "action": "ToggleSeated", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b15", "path": "<XRController>{RightHand}/{Primary2DAxis}", "interactions": "", "processors": "", "groups": "", "action": "ThrowSensitivity", "isComposite": false, "isPartOfComposite": false },
-                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b16", "path": "<XRController>{RightHand}/{PrimaryButton}", "interactions": "", "processors": "", "groups": "", "action": "ResetBalls", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b16", "path": "<XRController>{RightHand}/{PrimaryButton}", "interactions": "Hold(duration=1)", "processors": "", "groups": "", "action": "ResetBalls", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b17", "path": "<Keyboard>/backspace", "interactions": "", "processors": "", "groups": "", "action": "ResetBalls", "isComposite": false, "isPartOfComposite": false }
             ]
         }

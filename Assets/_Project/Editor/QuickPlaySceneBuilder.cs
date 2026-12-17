@@ -3,6 +3,7 @@ using System.Linq;
 using BasketArcade.Basketball;
 using BasketArcade.Game;
 using BasketArcade.Hoop;
+using BasketArcade.UI;
 using BasketArcade.Utilities;
 using BasketArcade.XR;
 using TMPro;
@@ -61,6 +62,8 @@ namespace BasketArcade.EditorTools
                 Log($"Rig grab radius set to {AssetBuilder.GrabRadius} m.");
             if (AssetBuilder.EnsureRigLocomotion())
                 Log("Rig: left-stick walking and right-stick snap turn added.");
+            if (HandModelBuilder.EnsureRigHands())
+                Log("Rig: controllers replaced with posed hands.");
             GeneratedAssets.ApplyImportSettings();
             JapaneseFontBuilder.Ensure();
 
@@ -167,15 +170,20 @@ namespace BasketArcade.EditorTools
             SetField(game, "m_Net", net);
             SetField(game, "m_Audio", audio);
             SetField(game, "m_Music", music);
+            SetField(game, "m_ZoneMusic", GeneratedAssets.Music("BGM_Zone"));
             SetField(game, "m_Recall", recall);
             SetArray(game, "m_Haptics", rig.GetComponentsInChildren<HapticImpulsePlayer>(true).Cast<Object>().ToArray());
-            SetField(game, "m_SwishClip", GeneratedAssets.Sfx("SFX_Swish"));
+            // Ace's net recording, cut to its cleanest swish (falls back to the generated swish).
+            SwishSlicer.Ensure();
+            SetField(game, "m_SwishClip", SwishSlicer.Clip() != null ? SwishSlicer.Clip() : GeneratedAssets.Sfx("SFX_Swish"));
+            SetField(game, "m_ZoneSwishClip", GeneratedAssets.Sfx("Zone_Swish"));
             SetField(game, "m_RimClip", GeneratedAssets.Sfx("SFX_RimClank"));
-            SetField(game, "m_BoardClip", GeneratedAssets.Sfx("SFX_Backboard"));
+            SetField(game, "m_BoardClip", GeneratedAssets.Sfx("SFX_Backboard_Slam")); // Ace's board hit
             SetField(game, "m_BounceClip", GeneratedAssets.Sfx("SFX_Bounce"));
+            SetArray(game, "m_BounceClips", SwishSlicer.BounceClips()); // Ace's dribble recording, three single bounces
             SetField(game, "m_BeepClip", GeneratedAssets.Sfx("SFX_CountdownBeep"));
-            SetField(game, "m_GoClip", GeneratedAssets.Sfx("SFX_Go"));
-            SetField(game, "m_BuzzerClip", GeneratedAssets.Sfx("SFX_Buzzer"));
+            SetField(game, "m_GoClip", SwishSlicer.StartHornClip() ?? GeneratedAssets.Sfx("SFX_Go")); // Ace's start horn on GO
+            SetField(game, "m_BuzzerClip", SwishSlicer.BuzzerClip() ?? GeneratedAssets.Sfx("SFX_Buzzer")); // Ace's buzzer
             SetField(game, "m_CheerClip", GeneratedAssets.Sfx("SFX_Cheer"));
             SetField(game, "m_MoneyClip", GeneratedAssets.Sfx("SFX_MoneyBall"));
             SetField(game, "m_FireClip", GeneratedAssets.Sfx("SFX_OnFire"));
@@ -183,6 +191,87 @@ namespace BasketArcade.EditorTools
 
             if (buzzer)
                 BuildPresentation(arena, game, pool, mainRoot, other, extraScores);
+
+            ZoneMeterBuilder.Build(rig, game);
+
+            var shockwave = new GameObject("ZONE Shockwave").AddComponent<ZoneShockwave>();
+            SetField(shockwave, "m_Game", game);
+            SetField(shockwave, "m_Head", rig.GetComponentInChildren<Camera>(true).transform);
+            SetField(shockwave, "m_Material", ParticleMaterial(VfxAdditivePath, true));
+            SetField(shockwave, "m_Texture", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Art/VFX/Anime/VFX_Shockwave.png"));
+            SetFloat(shockwave, "m_FloorY", layout.Spawn.y + 0.03f);
+            SetField(shockwave, "m_Whoomp", GeneratedAssets.Sfx("Zone_Activate"));
+
+            // 1vs1 / 3vs3 / 5vs5 against bots (idle in Practice and the 60s Challenge).
+            var match = new GameObject("Match Director").AddComponent<BasketArcade.Match.MatchDirector>();
+            SetField(match, "m_Game", game);
+            SetField(match, "m_Presentation", Object.FindFirstObjectByType<ArenaPresentation>());
+            SetField(match, "m_Pool", pool);
+            SetField(match, "m_Rack", rack);
+            SetField(match, "m_RackReset", rackRoot.GetComponent<RackResetInput>());
+            SetField(match, "m_Recall", recall);
+            SetField(match, "m_HomeHoop", main);
+            SetField(match, "m_AwayHoop", other);
+            SetField(match, "m_Origin", rig.GetComponent<Unity.XR.CoreUtils.XROrigin>());
+            SetField(match, "m_BotMaterial", SolidMaterial("Assets/_Project/Art/Materials/M_Bot.mat", Color.white, 0.3f));
+            SetField(match, "m_Buzzer", SwishSlicer.BuzzerClip() ?? GeneratedAssets.Sfx("SFX_Buzzer"));
+            SetField(match, "m_StartHorn", SwishSlicer.StartHornClip());
+            SetField(match, "m_BotModel", BotModel()); // Ace's model when it is in Art/Characters/Bot
+            // Results panel: pops up in front of you at the end of a match or a challenge.
+            var results = new GameObject("Results Panel").AddComponent<BasketArcade.UI.ResultsPanel>();
+            SetField(results, "m_Game", game);
+            // Name entry for the leaderboard: a laser keyboard. The lasers are off except while typing.
+            var rayMaterial = ParticleMaterial(MainMenuSceneBuilder.RayMaterialPath, true);
+            var rays = new[] { MainMenuSceneBuilder.AddRay(rig, "Left", rayMaterial), MainMenuSceneBuilder.AddRay(rig, "Right", rayMaterial) };
+            foreach (var ray in rays)
+                ray.SetActive(false);
+            var eventSystem = new GameObject("EventSystem");
+            eventSystem.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            eventSystem.AddComponent<UnityEngine.XR.Interaction.Toolkit.UI.XRUIInputModule>();
+            var keyboard = new GameObject("Name Entry Keyboard").AddComponent<BasketArcade.UI.NameEntryKeyboard>();
+            SetArray(keyboard, "m_Rays", rays);
+            SetField(keyboard, "m_Click", SwishSlicer.ClickClip() != null ? SwishSlicer.ClickClip() : GeneratedAssets.Sfx("SFX_UIClick"));
+            SetField(results, "m_Keyboard", keyboard);
+            SetField(match, "m_Whistle", GeneratedAssets.Sfx("SFX_Whistle"));
+            var matchSo = new SerializedObject(match);
+            matchSo.FindProperty("m_CourtHalf").vector2Value = buzzer
+                ? new Vector2(BuzzerArenaSetup.CourtHalfWidth, BuzzerArenaSetup.CourtHalfLength)
+                : new Vector2(7.5f, 14f);
+            matchSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Jump (A / Space), dunks on both hoops and auto dribble.
+            var jump = rig.GetComponent<PlayerJump>();
+            if (jump == null)
+                jump = rig.AddComponent<PlayerJump>();
+            SetField(jump, "m_Origin", rig.GetComponent<Unity.XR.CoreUtils.XROrigin>());
+            SetField(jump, "m_JumpClip", GeneratedAssets.Sfx("SFX_Jump"));
+            SetField(jump, "m_LandClip", GeneratedAssets.Sfx("SFX_Bounce"));
+            SetArray(jump, "m_LandClips", SwishSlicer.BounceClips());
+            var dunk = new GameObject("Dunks").AddComponent<DunkDetector>();
+            SetField(dunk, "m_Pool", pool);
+            SetArray(dunk, "m_Hoops", new Object[] { main, other });
+            SetField(dunk, "m_SlamClip", GeneratedAssets.Sfx("SFX_Backboard"));
+            SetField(game, "m_Dunk", dunk);
+            SetField(match, "m_Dunk", dunk);
+            var dribble = new GameObject("Auto Dribble").AddComponent<AutoDribble>();
+            SetField(dribble, "m_Pool", pool);
+            SetField(dribble, "m_Head", rig.GetComponentInChildren<Camera>(true).transform);
+            SetField(dribble, "m_BounceClip", GeneratedAssets.Sfx("SFX_Bounce"));
+            SetArray(dribble, "m_BounceClips", SwishSlicer.BounceClips());
+            SetFloat(dribble, "m_Floor", layout.Spawn.y);
+
+            // First launch only: a 3-tip strip low in front of the player (hidden after the first throw).
+            var tips = new GameObject("First Launch Tips");
+            var tipsAt = layout.Spawn + new Vector3(0f, 1.05f, 1.5f);
+            var tipsBacking = SceneBuilder.Box("Tips Backing", tips.transform, tipsAt + new Vector3(0f, 0f, 0.01f), new Vector3(2.3f, 0.22f, 0.01f), "M_MetalDark", null, false);
+            tipsBacking.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var tipsText = Text("Tips Text", tipsAt, Vector3.forward, new Vector2(2.2f, 0.18f), 1.2f, TextAlignmentOptions.Center);
+            tipsText.transform.SetParent(tips.transform, true);
+            tipsText.color = new Color(1f, 0.9f, 0.55f);
+            tipsText.text = Loc.Get("tips.firstLaunch", Language.English);
+            var tipsComponent = tips.AddComponent<FirstLaunchTips>();
+            SetField(tipsComponent, "m_Text", tipsText);
+            SetField(tipsComponent, "m_Pool", pool);
 
             // Keyboard test throws (1-6, 0) so the scene can be checked without a headset.
             var launcher = new GameObject("Throw Test Launcher (keys 1-6, 0 = all)");
@@ -268,6 +357,28 @@ namespace BasketArcade.EditorTools
         }
 
         /// <summary>URP Particles/Unlit, transparent, additive (glow) or alpha-blended (confetti).</summary>
+        public const string BotModelFolder = "Assets/_Project/Art/Characters/Bot";
+
+        /// <summary>Ace's player model for the bots: Player_Bot.prefab, else Player_Bot.fbx, else any model in the folder.</summary>
+        public static GameObject BotModel()
+        {
+            foreach (var path in new[] { BotModelFolder + "/Player_Bot.prefab", BotModelFolder + "/Player_Bot.fbx" })
+            {
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (model != null)
+                    return model;
+            }
+            if (!AssetDatabase.IsValidFolder(BotModelFolder))
+                return null;
+            foreach (var guid in AssetDatabase.FindAssets("t:GameObject", new[] { BotModelFolder }))
+            {
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+                if (model != null)
+                    return model;
+            }
+            return null;
+        }
+
         internal static Material ParticleMaterial(string path, bool additive)
         {
             var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
@@ -433,7 +544,9 @@ namespace BasketArcade.EditorTools
             SetField(presentation, "m_Roar", GeneratedAssets.Sfx("SFX_CrowdRoar") ?? GeneratedAssets.Sfx("SFX_Cheer"));
             SetField(presentation, "m_Groan", GeneratedAssets.Sfx("SFX_CrowdGroan"));
             SetField(presentation, "m_AirHorn", GeneratedAssets.Sfx("SFX_AirHorn"));
-            SetField(presentation, "m_HornFallback", GeneratedAssets.Sfx("SFX_Buzzer"));
+            SetField(presentation, "m_HornFallback", SwishSlicer.BuzzerClip() ?? GeneratedAssets.Sfx("SFX_Buzzer"));
+            SetField(presentation, "m_Tick", GeneratedAssets.Sfx("SFX_CountdownBeep"));
+            SetArray(presentation, "m_CountClips", CrowdCountdownSlicer.Clips());
         }
 
         static TextMeshPro Text(string name, Vector3 position, Vector3 forward, Vector2 size, float maxFont, TextAlignmentOptions alignment)

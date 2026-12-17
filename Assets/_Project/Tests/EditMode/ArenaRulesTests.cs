@@ -115,4 +115,44 @@ namespace BasketArcade.Tests.EditMode
                 Assert.IsFalse(extras.GetArrayElementAtIndex(i).objectReferenceValue.name.StartsWith("Centre Score "));
         }
     }
+
+    public class FinalCountdownTests
+    {
+        [Test]
+        public void Numbers_FollowTheClock()
+        {
+            Assert.AreEqual(-1, FinalCountdown.NumberFor(10.5f));
+            Assert.AreEqual(10, FinalCountdown.NumberFor(10f));
+            Assert.AreEqual(10, FinalCountdown.NumberFor(9.01f));
+            Assert.AreEqual(9, FinalCountdown.NumberFor(9f));
+            Assert.AreEqual(1, FinalCountdown.NumberFor(0.2f));
+            Assert.AreEqual(0, FinalCountdown.NumberFor(0f));
+        }
+
+        [Test]
+        public void EachNumber_IsReachedOnce_InOrder()
+        {
+            var countdown = new FinalCountdown();
+            var reached = new System.Collections.Generic.List<int>();
+            for (var left = 12f; left >= -0.05f; left -= 0.05f)
+            {
+                var n = countdown.Update(Mathf.Max(0f, left), true);
+                if (n >= 0)
+                    reached.Add(n);
+            }
+            CollectionAssert.AreEqual(new[] { 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0 }, reached);
+        }
+
+        [Test]
+        public void StoppedClock_HoldsTheNumber_AndBonusTimeResets()
+        {
+            var countdown = new FinalCountdown();
+            Assert.AreEqual(10, countdown.Update(9.5f, true));
+            Assert.AreEqual(-1, countdown.Update(8.5f, false), "no tick while the clock is stopped");
+            Assert.AreEqual(9, countdown.Update(8.5f, true), "ticks when it runs again");
+            Assert.AreEqual(-1, countdown.Update(13.5f, true), "+5 s bonus leaves the final 10");
+            Assert.AreEqual(-1, countdown.Current);
+            Assert.AreEqual(10, countdown.Update(9.9f, true), "and counts again from TEN");
+        }
+    }
 }

@@ -70,4 +70,47 @@ namespace BasketArcade.Game
         public static bool Counts(float releasedAt, float roundEnd, float scoredAt, float grace = Grace) =>
             releasedAt < roundEnd && scoredAt >= roundEnd && scoredAt - roundEnd <= grace;
     }
+
+    /// <summary>
+    /// The final 10 seconds of a timed game: tells when each number (10 .. 1) is reached and when the buzzer (0) goes.
+    /// It resets if time is added back (a +5 s bonus) and only advances while the clock runs.
+    /// </summary>
+    public sealed class FinalCountdown
+    {
+        public const int From = 10;
+
+        /// <summary>The number on show (10 .. 0), or -1 before the last 10 seconds.</summary>
+        public int Current { get; private set; } = -1;
+
+        /// <summary>The number to show for a time left: 10 from 10.0 s down to 9.0 s, ... 1, then 0 at the buzzer.</summary>
+        public static int NumberFor(float timeLeft)
+        {
+            if (timeLeft > From)
+                return -1;
+            return timeLeft <= 0f ? 0 : Mathf.Min(From, Mathf.CeilToInt(timeLeft - 1e-4f));
+        }
+
+        public void Reset() => Current = -1;
+
+        /// <summary>Returns the number just reached (10 .. 0) on the frame it is reached, otherwise -1.</summary>
+        public int Update(float timeLeft, bool running)
+        {
+            var number = NumberFor(timeLeft);
+            if (number < 0)
+            {
+                Current = -1;
+                return -1;
+            }
+            if (!running || number == Current)
+                return -1;
+            if (Current >= 0 && number > Current)
+            {
+                // Time went back up inside the last 10 s: show the new number without counting it as a tick.
+                Current = number;
+                return -1;
+            }
+            Current = number;
+            return number;
+        }
+    }
 }

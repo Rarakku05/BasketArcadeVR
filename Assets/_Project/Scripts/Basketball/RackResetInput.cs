@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace BasketArcade.Basketball
 {
-    /// <summary>Resets the ball rack from a button (A on the right controller, Backspace on the keyboard).</summary>
+    /// <summary>Resets the ball rack from a button (hold A on the right controller for 1 s, since a tap of A jumps; Backspace on the keyboard).</summary>
     public sealed class RackResetInput : MonoBehaviour
     {
         [SerializeField] BasketballRack m_Rack;

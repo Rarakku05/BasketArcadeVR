@@ -16,7 +16,7 @@ namespace BasketArcade.Game
     /// <summary>
     /// Quick Play arcade loop: free play scoring, a 60 second challenge (B / X / Enter), combo multiplier (x2 / x3),
     /// gold money balls worth double, +5 s for 3 in a row, a moving hoop for the last 20 s, an end grade,
-    /// throw assist level (R-stick click / Tab, including GOD MODE whose scores never become the BEST),
+    /// the ZONE skill (R-stick click / Tab when charged: the ball catches fire and the next shot is perfect),
     /// English / Japanese text (L-stick click / L), best score saved on this machine, scoreboard text, net bounce,
     /// haptics and generated sounds.
     /// </summary>
@@ -33,14 +33,22 @@ namespace BasketArcade.Game
         [Tooltip("More scoreboards showing the same text (centre court, other hoop).")]
         [SerializeField] TextMeshPro[] m_ExtraScoreTexts = Array.Empty<TextMeshPro>();
         [SerializeField] MusicPlayer m_Music;
+        [Tooltip("Music that replaces the game music while ZONE is on.")]
+        [SerializeField] AudioClip m_ZoneMusic;
         [SerializeField] BallRecall m_Recall;
 
         [Header("Sounds (generated fallbacks are used for any left empty)")]
         [SerializeField] AudioClip m_SwishClip;
+        [Tooltip("Swish for baskets scored while ZONE is on (replaces the normal swish).")]
+        [SerializeField] AudioClip m_ZoneSwishClip;
         [SerializeField] AudioClip m_RimClip;
         [SerializeField] AudioClip m_BoardClip;
         [SerializeField] AudioClip m_BounceClip;
+        [Tooltip("Single court bounces (random pick, ±5% pitch); m_BounceClip when empty.")]
+        [SerializeField] AudioClip[] m_BounceClips = new AudioClip[0];
         [SerializeField] AudioClip m_BeepClip;
+        [Tooltip("Flags dunks for the show (rim bend, DUNK!! flash).")]
+        [SerializeField] DunkDetector m_Dunk;
         [SerializeField] AudioClip m_GoClip;
         [SerializeField] AudioClip m_BuzzerClip;
         [SerializeField] AudioClip m_CheerClip;
@@ -76,13 +84,12 @@ namespace BasketArcade.Game
 
         Phase m_Phase = Phase.FreePlay;
         float m_PhaseEnd;
-        int m_Score, m_Made, m_Attempts, m_Streak, m_Best;
+        int m_Score, m_Made, m_Attempts, m_Streak, m_Best, m_BestStreak, m_ZoneUses;
+        bool m_LastNewBest;
         int m_LastCountdownBeep;
         int m_BallsHandedOut;
         bool m_HoopMovingAnnounced;
         string m_LastGrade;
-        /// <summary>A God Mode shot scored since the score was last reset: this score can't become the BEST.</summary>
-        bool m_GodUsed;
         readonly Dictionary<TMP_Text, TMP_FontAsset> m_OriginalFonts = new Dictionary<TMP_Text, TMP_FontAsset>();
 
         readonly Dictionary<Ball, int> m_ResolvedShot = new Dictionary<Ball, int>();
@@ -102,7 +109,7 @@ namespace BasketArcade.Game
         public struct BasketInfo
         {
             public int points, total, multiplier;
-            public bool swish, money, comboUp, buzzerBeater;
+            public bool swish, money, comboUp, buzzerBeater, dunk;
             public Vector3 hoop;
         }
 
@@ -114,11 +121,34 @@ namespace BasketArcade.Game
         /// <summary>The challenge buzzer; true when the score is a new best.</summary>
         public event Action<bool> RoundEnded;
 
+        // ---------- Matches (1vs1 / 3vs3 / 5vs5): the match director keeps the score ----------
+
+        /// <summary>In a match the director scores baskets; this keeps the ZONE skill, language, menu and boards.</summary>
+        public bool MatchMode { get; set; }
+        /// <summary>In a match: true when a basket was the player's own shot (only those charge ZONE).</summary>
+        public Func<Ball, bool> MatchShotIsPlayers { get; set; }
+        /// <summary>Replaces the score board text (the match board).</summary>
+        public Func<string> BoardOverride { get; set; }
+
+        /// <summary>Shows a message on the message board. Public for the match director.</summary>
+        public void Announce(string text, Color color, float seconds) => ShowMessage(text, color, seconds);
+        public void RefreshBoards() => Refresh();
+
         public int Score => m_Score;
         public int Best => m_Best;
         public int Made => m_Made;
         public int Attempts => m_Attempts;
         public int Streak => m_Streak;
+        /// <summary>Longest run of baskets this round.</summary>
+        public int BestStreak => m_BestStreak;
+        /// <summary>ZONE activations this round.</summary>
+        public int ZoneUses => m_ZoneUses;
+        /// <summary>Whether the last finished challenge set a new best.</summary>
+        public bool LastNewBest => m_LastNewBest;
+        /// <summary>The challenge is over (results showing) until the next round or the first free throw.</summary>
+        public bool RoundOver => m_Phase == Phase.Finished;
+        /// <summary>A challenge finished (or was re-settled by a buzzer beater): the results panel shows it.</summary>
+        public event Action ChallengeResults;
         public string LastGrade => m_LastGrade;
         public bool IsCountdown => m_Phase == Phase.Countdown;
         public bool IsPlaying => m_Phase == Phase.Playing;
@@ -141,7 +171,9 @@ namespace BasketArcade.Game
             m_StartAction.AddBinding("<Keyboard>/enter");
             m_StartAction.performed += OnStartPressed;
 
-            m_AssistAction = new InputAction("Cycle Throw Assist", InputActionType.Button);
+            // ZONE skill (EASY throw assist is always on).
+            ThrowAssistSetting.GodModeArmed = false;
+            m_AssistAction = new InputAction("Activate ZONE", InputActionType.Button);
             m_AssistAction.AddBinding("<XRController>{RightHand}/{Primary2DAxisClick}");
             m_AssistAction.AddBinding("<Keyboard>/tab");
             m_AssistAction.performed += OnAssistPressed;
@@ -155,7 +187,7 @@ namespace BasketArcade.Game
             m_MenuAction = new InputAction("Back To Menu", InputActionType.Button);
             m_MenuAction.AddBinding("<XRController>{LeftHand}/{MenuButton}", interactions: "Tap(duration=0.5)");
             m_MenuAction.AddBinding("<Keyboard>/escape");
-            m_MenuAction.performed += _ => BackToMenu();
+            m_MenuAction.performed += _ => { if (!UI.NameEntryKeyboard.IsOpen) BackToMenu(); };
 
             m_Swish = m_SwishClip != null ? m_SwishClip : MakeClip("Swish", 0.4f, Swish);
             m_Chime = MakeClip("Chime", 0.5f, Chime);
@@ -218,24 +250,94 @@ namespace BasketArcade.Game
                 GameLaunch.Load(GameLaunch.MenuScene);
         }
 
-        void OnAssistPressed(InputAction.CallbackContext _) => CycleAssist();
+        void OnAssistPressed(InputAction.CallbackContext _) => ActivateZone();
 
-        static readonly Color GodGold = new Color(1f, 0.82f, 0.2f);
+        static readonly Color ZoneGold = new Color(1f, 0.82f, 0.2f);
 
-        /// <summary>EASY → NORMAL → OFF → GOD MODE → EASY. Public for tests and UI.</summary>
-        public void CycleAssist()
+        // ---------- ZONE skill ----------
+
+        readonly ZoneSkill m_Skill = new ZoneSkill();
+
+        public ZoneSkill Skill => m_Skill;
+        /// <summary>The skill just became READY.</summary>
+        public event Action ZoneReady;
+        /// <summary>The player turned ZONE on (the ball is on fire).</summary>
+        public event Action ZoneActivated;
+        /// <summary>The ZONE basket went in; the ball is back to normal and the cooldown restarts.</summary>
+        public event Action ZoneUsed;
+
+        /// <summary>Right stick click / Tab: turns ZONE on when it is READY. Public for tests and UI.</summary>
+        public bool ActivateZone()
         {
-            var level = ThrowAssistSetting.Cycle();
-            var god = level == ThrowAssistLevel.GodMode;
-            Play(god ? m_Chime : m_Beep, god ? 0.9f : 0.6f);
-            var text = Loc.Format("board.assist", ThrowAssistSetting.Label(level));
-            if (god)
-                text += "\n<size=55%>" + Loc.Get("msg.godNoBest") + "</size>";
-            ShowMessage(text, god ? GodGold : new Color(0.5f, 0.85f, 1f), god ? 2.2f : 1.4f);
+            // Practice has no end: pressing again turns ZONE off and the cooldown starts.
+            if (m_Skill.IsActive && !MatchMode && m_Phase == Phase.FreePlay)
+            {
+                EndZone();
+                return false;
+            }
+            // ZONE lasts one play of its music (or until the game ends, if that comes first).
+            if (!m_Skill.Activate(ZoneDuration))
+            {
+                // Not ready yet: a short beep and how much is left.
+                if (!m_Skill.IsActive)
+                {
+                    Play(m_Beep, 0.4f);
+                    ShowMessage(Loc.Format("msg.zoneCharging", Mathf.RoundToInt(m_Skill.Charge * 100f)), new Color(0.6f, 0.7f, 0.8f), 1f);
+                }
+                return false;
+            }
+            ThrowAssistSetting.GodModeArmed = true;
+            m_ZoneUses++;
+            // The activation sound plays with the shockwave (ZoneShockwave); then the ZONE music takes over.
+            if (m_Music != null && m_ZoneMusic != null)
+                m_Music.SetOverride(m_ZoneMusic, 0.6f);
+            Pulse(1f, 0.3f);
+            ShowMessage(Loc.Get("msg.zoneActivated"), ZoneGold, 1.8f);
             Refresh();
+            ZoneActivated?.Invoke();
+            return true;
         }
 
-        void OnLanguagePressed(InputAction.CallbackContext _) => ToggleLanguage();
+        /// <summary>Seconds a ZONE lasts: the length of the ZONE music (untimed when there is none).</summary>
+        public float ZoneDuration => m_ZoneMusic != null ? m_ZoneMusic.length : 0f;
+
+        /// <summary>
+        /// ZONE ends when its music ends, or earlier when the game ends (the challenge buzzer, the end of a match, or pressed again in Practice):
+        /// the ball goes back to normal, the game music comes back and the cooldown starts. Public for the match director.
+        /// </summary>
+        public void EndZone()
+        {
+            if (!m_Skill.IsActive)
+                return;
+            m_Skill.Consume();
+            ThrowAssistSetting.GodModeArmed = false;
+            if (m_Music != null)
+                m_Music.ClearOverride();
+            Refresh();
+            ZoneUsed?.Invoke();
+        }
+
+        void OnZoneReady()
+        {
+            Play(m_Chime, 1f);
+            Pulse(0.6f, 0.2f);
+            ShowMessage(Loc.Get("msg.zoneReady"), ZoneGold, 1.8f);
+            ZoneReady?.Invoke();
+        }
+
+        /// <summary>A basket: the ZONE one uses the skill up, any other one charges it.</summary>
+        void ChargeOrConsumeSkill(Ball ball)
+        {
+            // While ZONE is on (until the game ends) baskets don't charge it.
+            if (m_Skill.IsActive)
+                return;
+            if (m_Skill.OnBasket())
+            {
+                OnZoneReady();
+            }
+        }
+
+        void OnLanguagePressed(InputAction.CallbackContext _) { if (!UI.NameEntryKeyboard.IsOpen) ToggleLanguage(); }
 
         /// <summary>English ↔ Japanese, saved on this machine. Public for tests and UI.</summary>
         public void ToggleLanguage()
@@ -300,6 +402,8 @@ namespace BasketArcade.Game
 
         void OnDestroy()
         {
+            // Leaving the game (back to the title) ends ZONE: the next game starts with a normal ball.
+            ThrowAssistSetting.GodModeArmed = false;
             m_StartAction?.Dispose();
             m_AssistAction?.Dispose();
             m_LanguageAction?.Dispose();
@@ -337,15 +441,18 @@ namespace BasketArcade.Game
 
         public int Multiplier => m_Streak >= m_SuperStreak ? 3 : m_Streak >= m_FireStreak ? 2 : 1;
 
-        void OnStartPressed(InputAction.CallbackContext _) => StartRound();
+        void OnStartPressed(InputAction.CallbackContext _) { if (!UI.NameEntryKeyboard.IsOpen) StartRound(); }
 
         /// <summary>Starts a timed round after a 3 second countdown. Public for tests and UI.</summary>
         public void StartRound()
         {
-            if (m_Phase == Phase.Countdown || m_Phase == Phase.Playing)
+            if (MatchMode || m_Phase == Phase.Countdown || m_Phase == Phase.Playing)
                 return;
-            m_Score = m_Made = m_Attempts = m_Streak = 0;
-            m_GodUsed = false;
+            m_Score = m_Made = m_Attempts = m_Streak = m_BestStreak = m_ZoneUses = 0;
+            // Every challenge starts with the same part-charged ZONE.
+            EndZone();
+            m_Skill.Restart();
+            ThrowAssistSetting.GodModeArmed = false;
             m_Phase = Phase.Countdown;
             m_PhaseEnd = Time.time + 3f;
             m_LastCountdownBeep = 4;
@@ -392,8 +499,22 @@ namespace BasketArcade.Game
         public static string GradeFor(int score, Vector3Int thresholds) =>
             score >= thresholds.x ? "S" : score >= thresholds.y ? "A" : score >= thresholds.z ? "B" : "C";
 
+        int m_LastSkillPercent = -1;
+
         void Update()
         {
+            // ZONE charges over time (not during the countdown or after the buzzer).
+            if (m_Phase != Phase.Countdown && m_Phase != Phase.Finished && m_Skill.Tick(Time.deltaTime))
+                OnZoneReady();
+            if (m_Skill.TickActive(Time.deltaTime))
+                EndZone(); // the ZONE music has finished
+            var percent = m_Skill.IsActive ? 1000 + Mathf.CeilToInt(m_Skill.ActiveRemaining) : Mathf.FloorToInt(m_Skill.Charge * 100f);
+            if (percent != m_LastSkillPercent)
+            {
+                m_LastSkillPercent = percent;
+                Refresh();
+            }
+
             switch (m_Phase)
             {
                 case Phase.Countdown:
@@ -447,18 +568,18 @@ namespace BasketArcade.Game
                 m_Music.Duck(3f);
             Play(m_Buzzer, 1f);
             Pulse(1f, 0.5f);
+            EndZone(); // ZONE lasts until the buzzer
             m_Streak = 0;
             UpdateFire();
-            var newBest = SettleScore(out var godRound);
-            AnnounceResult(newBest, godRound, null);
+            var newBest = SettleScore();
+            AnnounceResult(newBest, null);
             RoundEnded?.Invoke(newBest);
         }
 
-        /// <summary>Saves a new best (unless God Mode was used) and sets the grade. True when it is a new best.</summary>
-        bool SettleScore(out bool godRound)
+        /// <summary>Saves a new best and sets the grade. True when it is a new best.</summary>
+        bool SettleScore()
         {
-            godRound = m_GodUsed || ThrowAssistSetting.IsGodMode;
-            var newBest = !godRound && m_Score > m_Best;
+            var newBest = m_Score > m_Best;
             if (newBest)
             {
                 m_Best = m_Score;
@@ -468,15 +589,15 @@ namespace BasketArcade.Game
             return newBest;
         }
 
-        void AnnounceResult(bool newBest, bool godRound, string prefix)
+        void AnnounceResult(bool newBest, string prefix)
         {
+            m_LastNewBest = newBest;
+            ChallengeResults?.Invoke();
             var head = Loc.Get(newBest ? "msg.newBest" : "msg.timeUp");
             var grade = Loc.Format("msg.grade", m_LastGrade);
             var message = $"{head} {m_Score}\n{grade}";
             if (prefix != null)
                 message = prefix + "\n" + message;
-            if (godRound)
-                message += "\n<size=55%><color=#FFD54A>" + Loc.Get("msg.godNoBest") + "</color></size>";
             ShowMessage(message, GradeColor(m_LastGrade), 5f);
             if (m_Vfx != null && (m_LastGrade == "S" || newBest))
                 m_Vfx.PlayBasket(3, true, grade, GradeColor(m_LastGrade));
@@ -505,8 +626,7 @@ namespace BasketArcade.Game
             {
                 // First throw after a round: back to free play with a clean board (the best score stays).
                 m_Phase = Phase.FreePlay;
-                m_Score = m_Made = m_Attempts = m_Streak = 0;
-                m_GodUsed = false;
+                m_Score = m_Made = m_Attempts = m_Streak = m_BestStreak = m_ZoneUses = 0;
                 if (m_HoopMover != null)
                     m_HoopMover.StopMoving();
                 UpdateFire();
@@ -558,19 +678,19 @@ namespace BasketArcade.Game
             {
                 CheckClearMiss(ball, position);
                 // Floor (and anything else) bounce: volume by speed, at most every 0.08 s per ball.
-                if (speed < 0.5f || m_BounceClip == null)
+                if (speed < 0.5f || (m_BounceClip == null && m_BounceClips.Length == 0))
                     return;
                 if (m_LastBounce.TryGetValue(ball, out var last) && Time.time - last < 0.08f)
                     return;
                 m_LastBounce[ball] = Time.time;
-                PlayAt(m_BounceClip, position, Mathf.Clamp01(speed / 6f));
+                BounceSound.Play(m_BounceClips, m_BounceClip, position, Mathf.Clamp01(speed / 6f));
                 return;
             }
             m_TouchedShot[ball] = ball.ShotId;
             if (isRim && speed > 0.6f)
                 PlayAt(m_Clank, position, Mathf.Clamp01(speed / 6f));
             else if (isBoard && speed > 0.6f)
-                PlayAt(m_BoardClip, position, Mathf.Clamp01(speed / 5f));
+                PlayBoard(ball, position, speed);
         }
 
         /// <summary>
@@ -595,6 +715,17 @@ namespace BasketArcade.Game
 
         void OnScored(Ball ball, int points, HoopScoreDetector detector)
         {
+            if (MatchMode)
+            {
+                var players = MatchShotIsPlayers == null || MatchShotIsPlayers(ball);
+                var matchHoop = detector != null && detector.Rim != null ? detector.Rim.position : transform.position;
+                PlaySwish(matchHoop, players && m_Skill.IsActive);
+                if (players)
+                    ChargeOrConsumeSkill(ball);
+                if (detector == m_Detector)
+                    BounceNet();
+                return;
+            }
             var hoop = detector != null && detector.Rim != null ? detector.Rim.position : transform.position;
             var wasMultiplier = Multiplier;
             var buzzerBeater = false;
@@ -611,10 +742,16 @@ namespace BasketArcade.Game
                 return;
             m_ResolvedShot[ball] = ball.ShotId;
             var swish = !(m_TouchedShot.TryGetValue(ball, out var touched) && touched == ball.ShotId);
+            var dunk = m_Dunk != null && m_Dunk.IsDunk(ball);
+            if (dunk)
+            {
+                swish = false;
+                m_Dunk.PlayImpact(detector, Camera.main != null ? Camera.main.transform.position : hoop);
+            }
 
-            if (ball.LastRelease.wasGodMode)
-                m_GodUsed = true;
+            ChargeOrConsumeSkill(ball);
             m_Streak++;
+            m_BestStreak = Mathf.Max(m_BestStreak, m_Streak);
             m_Made++;
             var multiplier = Multiplier;
             var onFire = multiplier > 1;
@@ -629,14 +766,14 @@ namespace BasketArcade.Game
                 m_PhaseEnd += m_BonusSeconds;
             UpdateFire();
 
-            if (m_Phase == Phase.FreePlay && !m_GodUsed && m_Score > m_Best)
+            if (m_Phase == Phase.FreePlay && m_Score > m_Best)
             {
                 // Free play also keeps a best, so the board always has something to chase.
                 m_Best = m_Score;
                 try { PlayerPrefs.SetInt(BestKey, m_Best); } catch { }
             }
 
-            PlayAt(m_Swish, hoop, 1f);
+            PlaySwish(hoop, m_Skill.IsActive);
             PlayAt(m_CheerClip, hoop, points == 3 || onFire ? 1f : 0.5f);
             if (money)
                 PlayAt(m_MoneyClip, hoop, 1f);
@@ -644,7 +781,7 @@ namespace BasketArcade.Game
                 PlayAt(m_Chime, hoop, 0.9f);
             if (multiplier > wasMultiplier && multiplier > 1)
                 Play(m_FireClip, 0.9f);
-            var bigPlay = points == 3 || swish || money || onFire || buzzerBeater;
+            var bigPlay = points == 3 || swish || money || onFire || buzzerBeater || dunk;
             Pulse(bigPlay ? 1f : 0.75f, buzzerBeater ? 0.5f : bigPlay ? 0.25f : 0.15f);
             if (detector == m_Detector)
                 BounceNet();
@@ -652,14 +789,14 @@ namespace BasketArcade.Game
             var info = new BasketInfo
             {
                 points = points, total = total, multiplier = multiplier, swish = swish, money = money,
-                comboUp = multiplier > wasMultiplier && multiplier > 1, buzzerBeater = buzzerBeater, hoop = hoop,
+                comboUp = multiplier > wasMultiplier && multiplier > 1, buzzerBeater = buzzerBeater, dunk = dunk, hoop = hoop,
             };
 
             if (buzzerBeater)
             {
                 // The buzzer already sounded: re-settle the result with these points in it.
-                var newBest = SettleScore(out var godRound);
-                AnnounceResult(newBest, godRound, $"<color=#FF5A4A>{Loc.Get("msg.buzzerBeater")}</color> +{total}");
+                var newBest = SettleScore();
+                AnnounceResult(newBest, $"<color=#FF5A4A>{Loc.Get("msg.buzzerBeater")}</color> +{total}");
                 if (m_Vfx != null)
                     m_Vfx.PlayBasket(points, true, $"+{total}", new Color(1f, 0.35f, 0.25f), hoop);
                 Refresh();
@@ -668,6 +805,7 @@ namespace BasketArcade.Game
             }
 
             var label = $"+{total}";
+            if (dunk) label = $"<size=150%>{Loc.Get("msg.dunk")}</size>  +{total}";
             if (points == 3) label += "  " + Loc.Get("msg.three");
             if (swish) label += "  " + Loc.Get("msg.swish");
             if (money) label += "\n<color=#FFD54A>" + Loc.Get("msg.moneyBall") + "</color>";
@@ -678,7 +816,7 @@ namespace BasketArcade.Game
 
             if (m_Vfx != null)
             {
-                var big = points == 3 || swish || money;
+                var big = points == 3 || swish || money || dunk;
                 var popupColor = money ? new Color(1f, 0.82f, 0.2f) : points == 3 ? new Color(1f, 0.75f, 0.25f) : color;
                 m_Vfx.PlayBasket(points, big, $"+{total}", popupColor, hoop);
             }
@@ -713,18 +851,12 @@ namespace BasketArcade.Game
             var multiplier = Multiplier;
             var streak = Loc.Get("board.streak");
             var combo = multiplier > 1 ? $"<color=#FF7A3A>x{multiplier} {streak} {m_Streak}</color>" : $"x1 {streak} {m_Streak}";
-            var level = ThrowAssistSetting.Level;
-            var god = level == ThrowAssistLevel.GodMode;
-            var assistColor = god ? "#FFD54A" : "#7FD8FF";
-            var assist = Loc.Format("board.assist", ThrowAssistSetting.Label(level));
-            if (god)
-                assist = $"<b>{assist}</b>";
-            var text =
+            var assist = ZoneText();
+            var assistColor = m_Skill.IsActive ? "#FF7A3A" : m_Skill.IsReady ? "#FFD54A" : "#7FD8FF";
+            var text = BoardOverride != null ? BoardOverride() :
                 $"{header}\n" +
                 $"<size=150%>{Loc.Get("board.score")} {m_Score}</size>   <size=80%>{Loc.Get("board.best")} {m_Best}</size>\n" +
                 $"<size=70%>{Loc.Get("board.made")} {m_Made}/{m_Attempts}   {combo}   <color={assistColor}>{assist}</color></size>";
-            if (god || m_GodUsed)
-                text += $"\n<size=55%><color=#FFD54A>{Loc.Get("msg.godNoBest")}</color></size>";
             m_ScoreText.text = text;
             foreach (var extra in m_ExtraScoreTexts)
             {
@@ -733,8 +865,17 @@ namespace BasketArcade.Game
             }
         }
 
-        /// <summary>True when the current score can't become the BEST (God Mode was used). For tests and UI.</summary>
-        public bool BestLocked => m_GodUsed || ThrowAssistSetting.IsGodMode;
+        /// <summary>The ZONE skill state for the boards: charge %, READY or ON.</summary>
+        public string ZoneText()
+        {
+            if (m_Skill.IsActive)
+                return m_Skill.ActiveDuration > 0f
+                    ? $"<b>{Loc.Format("board.zoneTime", Mathf.CeilToInt(m_Skill.ActiveRemaining))}</b>"
+                    : $"<b>{Loc.Get("board.zoneActive")}</b>";
+            if (m_Skill.IsReady)
+                return $"<b>{Loc.Get("board.zoneReady")}</b>";
+            return Loc.Format("board.zoneCharge", Mathf.FloorToInt(m_Skill.Charge * 100f));
+        }
 
         void ShowMessage(string text, Color color, float seconds)
         {
@@ -804,6 +945,87 @@ namespace BasketArcade.Game
         }
 
         /// <summary>A sound at a place on the court (the main hoop's source when it is near it).</summary>
+        AudioSource m_ZoneSwishSource, m_SwishSource, m_BoardSource;
+        readonly Dictionary<Ball, float> m_LastBoardHit = new Dictionary<Ball, float>();
+
+        /// <summary>Backboard hit (both hoops): louder for harder hits, ±5% pitch, at most every 0.12 s per ball.</summary>
+        void PlayBoard(Ball ball, Vector3 position, float speed)
+        {
+            if (m_BoardClip == null)
+                return;
+            if (m_LastBoardHit.TryGetValue(ball, out var last) && Time.time - last < 0.12f)
+                return;
+            m_LastBoardHit[ball] = Time.time;
+            if (m_BoardSource == null)
+            {
+                m_BoardSource = new GameObject("Backboard Audio").AddComponent<AudioSource>();
+                m_BoardSource.transform.SetParent(transform, false);
+                m_BoardSource.playOnAwake = false;
+                m_BoardSource.spatialBlend = 0.6f;
+                m_BoardSource.minDistance = 4f;
+            }
+            m_BoardSource.transform.position = position;
+            m_BoardSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+            m_BoardSource.PlayOneShot(m_BoardClip, Mathf.Lerp(0.25f, 1f, Mathf.InverseLerp(0.6f, 8f, speed)));
+        }
+        float m_ZoneSwishOnset = -1f;
+
+        /// <summary>The normal swish, or Ace's ZONE swish while ZONE is on (leading silence skipped, restarts on the next basket).</summary>
+        void PlaySwish(Vector3 hoop, bool zone)
+        {
+            if (!zone || m_ZoneSwishClip == null)
+            {
+                // A slightly different pitch each time (±5%) so repeated baskets don't sound identical.
+                if (m_SwishSource == null)
+                {
+                    m_SwishSource = new GameObject("Swish Audio").AddComponent<AudioSource>();
+                    m_SwishSource.transform.SetParent(transform, false);
+                    m_SwishSource.playOnAwake = false;
+                    m_SwishSource.spatialBlend = 0.6f;
+                    m_SwishSource.minDistance = 4f;
+                }
+                m_SwishSource.transform.position = hoop;
+                m_SwishSource.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+                m_SwishSource.PlayOneShot(m_Swish, 1f);
+                return;
+            }
+            if (m_ZoneSwishSource == null)
+            {
+                m_ZoneSwishSource = gameObject.AddComponent<AudioSource>();
+                m_ZoneSwishSource.playOnAwake = false;
+                m_ZoneSwishSource.spatialBlend = 0f;
+                m_ZoneSwishSource.priority = 16;
+                m_ZoneSwishOnset = AudioOnset(m_ZoneSwishClip);
+            }
+            // A quick next basket cuts the previous tail and starts its own hit.
+            m_ZoneSwishSource.Stop();
+            m_ZoneSwishSource.clip = m_ZoneSwishClip;
+            m_ZoneSwishSource.volume = 1f;
+            m_ZoneSwishSource.time = Mathf.Clamp(m_ZoneSwishOnset, 0f, m_ZoneSwishClip.length - 0.05f);
+            m_ZoneSwishSource.Play();
+        }
+
+        /// <summary>Seconds of near-silence at the start of a clip (0 if the samples cannot be read).</summary>
+        public static float AudioOnset(AudioClip clip, float threshold = 0.04f)
+        {
+            if (clip == null || clip.samples == 0)
+                return 0f;
+            try
+            {
+                var count = Mathf.Min(clip.samples, clip.frequency * 2) * clip.channels;
+                var data = new float[count];
+                if (!clip.GetData(data, 0))
+                    return 0f;
+                for (var i = 0; i < data.Length; i++)
+                {
+                    if (Mathf.Abs(data[i]) >= threshold)
+                        return Mathf.Max(0f, (i / clip.channels) / (float)clip.frequency - 0.01f);
+                }
+            }
+            catch { /* streamed clips cannot be read: play from the start */ }
+            return 0f;
+        }
+
         void PlayAt(AudioClip clip, Vector3 position, float volume)
         {
             if (clip == null || volume <= 0f)
