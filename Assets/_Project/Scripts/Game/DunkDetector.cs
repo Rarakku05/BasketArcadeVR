@@ -37,7 +37,7 @@ namespace BasketArcade.Game
     /// <summary>
     /// Dunks: jump up and push the ball down through the ring (or let go of it moving down right above the ring).
     /// The ball is slammed through, scores 2 like any basket and is flagged as a DUNK for the show: the rim bends and
-    /// springs back, the backboard shakes, and a strong haptic hits both hands.
+    /// springs back, the backboard shakes, a strong haptic hits both hands and the player hangs on the rim for a moment.
     /// </summary>
     public sealed class DunkDetector : MonoBehaviour
     {
@@ -45,6 +45,9 @@ namespace BasketArcade.Game
         [SerializeField] HoopScoreDetector[] m_Hoops = Array.Empty<HoopScoreDetector>();
         [SerializeField, Range(0.1f, 0.5f)] float m_RingRadius = 0.235f;
         [SerializeField] AudioClip m_SlamClip;
+        [Tooltip("The player's jump: after a held slam the player hangs on the rim for a moment.")]
+        [SerializeField] XR.PlayerJump m_Jump;
+        [SerializeField, Range(0f, 1.5f)] float m_HangTime = 0.6f;
 
         readonly Dictionary<Ball, Vector3> m_Previous = new Dictionary<Ball, Vector3>();
         readonly Dictionary<Ball, int> m_DunkShots = new Dictionary<Ball, int>();
@@ -62,6 +65,8 @@ namespace BasketArcade.Game
         {
             if (m_Pool == null)
                 return;
+            if (m_Jump == null)
+                m_Jump = FindFirstObjectByType<XR.PlayerJump>();
             m_Pool.Initialize();
             foreach (var ball in m_Pool.All)
                 ball.Released += OnReleased;
@@ -140,6 +145,9 @@ namespace BasketArcade.Game
             m_DunkShots[ball] = ball.ShotId + 1;
             if (m_SlamClip != null)
                 AudioSource.PlayClipAtPoint(m_SlamClip, rim, 1f);
+            // Hang on the rim like a real dunk, then drop.
+            if (m_Jump != null)
+                m_Jump.HangOnRim(m_HangTime);
             Slammed?.Invoke(ball, hoop);
             return true;
         }

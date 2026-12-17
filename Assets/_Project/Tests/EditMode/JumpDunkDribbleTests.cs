@@ -46,7 +46,59 @@ namespace BasketArcade.Tests.EditMode
             Assert.AreEqual(0f, offset);
             Assert.AreEqual(0f, velocity);
         }
-    }
+        [Test]
+        public void AfterADunk_ThePlayerHangsOnTheRim_ThenDrops()
+        {
+            var rig = new GameObject("Rig");
+            try
+            {
+                var origin = rig.AddComponent<Unity.XR.CoreUtils.XROrigin>();
+                var jump = rig.AddComponent<PlayerJump>();
+                var so = new UnityEditor.SerializedObject(jump);
+                so.FindProperty("m_Origin").objectReferenceValue = origin;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                Assert.IsTrue(jump.TryJump());
+                for (var i = 0; i < 30; i++)
+                    jump.Tick(1f / 90f);
+                var height = rig.transform.position.y;
+                jump.HangOnRim(0.5f);
+                for (var i = 0; i < 40; i++)
+                    jump.Tick(1f / 90f);
+                Assert.IsTrue(jump.IsHanging);
+                Assert.AreEqual(height, rig.transform.position.y, 1e-4f, "hangs where the slam was");
+                for (var i = 0; i < 400 && jump.IsAirborne; i++)
+                    jump.Tick(1f / 90f);
+                Assert.IsFalse(jump.IsAirborne, "drops back to the floor");
+                Assert.AreEqual(0f, rig.transform.position.y, 1e-4f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(rig);
+            }
+        }
+
+        [Test]
+        public void AnimeStickers_MatchThePlay()
+        {
+            Assert.AreEqual(QuickPlayVfx.Sticker.Doon, QuickPlayGame.StickerFor(true, false, 2, false));
+            Assert.AreEqual(QuickPlayVfx.Sticker.Swish, QuickPlayGame.StickerFor(false, true, 2, false));
+            Assert.AreEqual(QuickPlayVfx.Sticker.Boom, QuickPlayGame.StickerFor(false, false, 3, false));
+            Assert.AreEqual(QuickPlayVfx.Sticker.Spa, QuickPlayGame.StickerFor(false, false, 2, false));
+        }
+
+        [Test]
+        public void QuickPlay_UsesEveryAnimeVfxSheet()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(EditorTools.QuickPlaySceneBuilder.ScenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+            var vfx = Object.FindFirstObjectByType<QuickPlayVfx>();
+            var so = new UnityEditor.SerializedObject(vfx);
+            foreach (var (field, file) in new[] { ("m_ImpactBurst", "VFX_ImpactBurst"), ("m_SpeedLines", "VFX_SpeedLines"), ("m_FireSheet", "VFX_FireSheet4x4"), ("m_Sparkle", "VFX_Sparkle"), ("m_Onomatopoeia", "VFX_Onomatopoeia") })
+            {
+                var texture = so.FindProperty(field).objectReferenceValue;
+                Assert.IsNotNull(texture, field);
+                Assert.AreEqual(file, texture.name);
+            }
+        }    }
 
     public class DunkRulesTests
     {

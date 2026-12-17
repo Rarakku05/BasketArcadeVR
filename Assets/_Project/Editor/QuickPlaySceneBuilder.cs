@@ -155,6 +155,8 @@ namespace BasketArcade.EditorTools
             SetField(vfx, "m_Pool", pool);
             SetField(vfx, "m_AdditiveMaterial", ParticleMaterial(VfxAdditivePath, true));
             SetField(vfx, "m_AlphaMaterial", ParticleMaterial(VfxAlphaPath, false));
+            foreach (var (field, file) in new[] { ("m_ImpactBurst", "VFX_ImpactBurst"), ("m_SpeedLines", "VFX_SpeedLines"), ("m_FireSheet", "VFX_FireSheet4x4"), ("m_Sparkle", "VFX_Sparkle"), ("m_Onomatopoeia", "VFX_Onomatopoeia") })
+                SetField(vfx, field, AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Project/Art/VFX/Anime/{file}.png"));
 
             var game = new GameObject("Quick Play Game").AddComponent<QuickPlayGame>();
             SetField(game, "m_Vfx", vfx);

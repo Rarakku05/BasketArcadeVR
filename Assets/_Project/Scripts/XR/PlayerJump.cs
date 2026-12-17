@@ -68,7 +68,7 @@ namespace BasketArcade.XR
         [SerializeField] AudioClip[] m_LandClips = new AudioClip[0];
 
         InputAction m_Action;
-        float m_Offset, m_Velocity, m_FloorY;
+        float m_Offset, m_Velocity, m_FloorY, m_HangLeft;
         bool m_Airborne;
         AudioSource m_Audio;
 
@@ -77,6 +77,17 @@ namespace BasketArcade.XR
         public event Action<float> Landed;
 
         public bool IsAirborne => m_Airborne;
+        /// <summary>True while hanging on the rim after a dunk.</summary>
+        public bool IsHanging => m_Airborne && m_HangLeft > 0f;
+
+        /// <summary>After a dunk: hang on the rim for <paramref name="seconds"/>, then drop from there.</summary>
+        public void HangOnRim(float seconds)
+        {
+            if (!m_Airborne)
+                return;
+            m_HangLeft = Mathf.Max(m_HangLeft, seconds);
+            m_Velocity = 0f;
+        }
         /// <summary>Height above the floor the jump started from (metres).</summary>
         public float Height => m_Offset;
         public JumpArc Arc => m_Arc;
@@ -120,6 +131,12 @@ namespace BasketArcade.XR
         {
             if (!m_Airborne || m_Origin == null)
                 return;
+            if (m_HangLeft > 0f)
+            {
+                m_HangLeft -= deltaTime;
+                m_Velocity = 0f;
+                return;
+            }
             var fall = -m_Velocity;
             var landed = m_Arc.Step(ref m_Offset, ref m_Velocity, deltaTime);
             var position = m_Origin.transform.position;

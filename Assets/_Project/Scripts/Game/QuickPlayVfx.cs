@@ -10,7 +10,8 @@ using Ball = BasketArcade.Basketball.Basketball;
 namespace BasketArcade.Game
 {
     /// <summary>
-    /// Quick Play effects, all built at runtime from two materials the scene builder creates (no art assets):
+    /// Quick Play effects, built at runtime from two materials the scene builder creates plus the anime sheets
+    /// (impact burst, SWISH! / ドーン! stickers, fire flipbook, sparkles, speed lines) when they are set:
     /// confetti and sparks from the net on a basket, a glowing ring pulse on the rim, floating "+2 / +3" text,
     /// a fire trail on the balls while ON FIRE, gold sparkle on the money ball and an aim arc on EASY assist.
     /// Particle counts are kept small for Quest.
@@ -24,6 +25,18 @@ namespace BasketArcade.Game
         [Tooltip("Alpha-blended URP particle material (confetti, aim arc).")]
         [SerializeField] Material m_AlphaMaterial;
 
+        [Header("Anime sheets (Art/VFX/Anime); the plain particles are used when empty")]
+        [Tooltip("Starburst behind the rim on a basket.")]
+        [SerializeField] Texture2D m_ImpactBurst;
+        [Tooltip("Manga speed lines flashed around the view on dunks, buzzer beaters and ZONE.")]
+        [SerializeField] Texture2D m_SpeedLines;
+        [Tooltip("4x4 fire flipbook for the ON FIRE / ZONE ball.")]
+        [SerializeField] Texture2D m_FireSheet;
+        [Tooltip("Four-point sparkle for the money ball.")]
+        [SerializeField] Texture2D m_Sparkle;
+        [Tooltip("Four stickers in a row: SWISH! / ドーン! / スパッ! / BOOM!")]
+        [SerializeField] Texture2D m_Onomatopoeia;
+
         static readonly Color Gold = new Color(1f, 0.78f, 0.2f);
         static readonly Color FireYellow = new Color(1f, 0.85f, 0.3f);
         static readonly Color FireRed = new Color(1f, 0.25f, 0.05f);
@@ -34,6 +47,8 @@ namespace BasketArcade.Game
             public TrailRenderer trail;
             public ParticleSystem flame;
             public ParticleSystem.MainModule flameMain;
+            public ParticleSystemRenderer flameRenderer;
+            public bool flameIsFire = true;
             public bool money;
             public bool trailOn;
             public Renderer[] renderers;
@@ -43,7 +58,11 @@ namespace BasketArcade.Game
         readonly Dictionary<Ball, BallFx> m_Balls = new Dictionary<Ball, BallFx>();
         readonly List<TextMeshPro> m_Popups = new List<TextMeshPro>();
         readonly Dictionary<TextMeshPro, Coroutine> m_PopupRoutines = new Dictionary<TextMeshPro, Coroutine>();
-        ParticleSystem m_Confetti, m_Sparks;
+        ParticleSystem m_Confetti, m_Sparks, m_Burst, m_Sticker;
+        Material m_FireMaterial, m_SparkleMaterial;
+        MeshRenderer m_SpeedLinesQuad;
+        Material m_SpeedLinesMaterial;
+        Coroutine m_SpeedLinesRoutine;
         LineRenderer m_RimRing, m_AimArc;
         Coroutine m_RingRoutine;
         MaterialPropertyBlock m_Block;
@@ -79,6 +98,14 @@ namespace BasketArcade.Game
             m_Sparks = MakeBurstSystem("Basket Sparks", anchor, m_AdditiveMaterial, true);
             m_RimRing = MakeRimRing(anchor);
             m_AimArc = MakeAimArc();
+            if (m_FireSheet != null)
+                m_FireMaterial = SheetMaterial(m_AlphaMaterial, m_FireSheet, "Anime Fire");
+            if (m_Sparkle != null)
+                m_SparkleMaterial = SheetMaterial(m_AdditiveMaterial, m_Sparkle, "Anime Sparkle");
+            if (m_ImpactBurst != null)
+                m_Burst = MakeSpriteSystem("Anime Impact Burst", anchor, SheetMaterial(m_AdditiveMaterial, m_ImpactBurst, "Anime Burst"), 1, 1);
+            if (m_Onomatopoeia != null)
+                m_Sticker = MakeSpriteSystem("Anime Sticker", anchor, SheetMaterial(m_AlphaMaterial, m_Onomatopoeia, "Anime Sticker"), 4, 1);
 
             for (var i = 0; i < 4; i++)
                 m_Popups.Add(MakePopup(i));
@@ -125,6 +152,161 @@ namespace BasketArcade.Game
 
             PulseRing(big ? Gold : new Color(0.45f, 1f, 0.6f), big ? 1.8f : 1.45f);
             ShowPopup(popup, popupColor, rim + Vector3.up * 0.35f, points >= 3 || big ? 1.35f : 1f);
+        }
+
+        /// <summary>The four stickers on the onomatopoeia sheet, in order.</summary>
+        public enum Sticker { Swish = 0, Doon = 1, Spa = 2, Boom = 3 }
+
+        /// <summary>Anime pop on a basket: a starburst behind the rim and a sticker (SWISH! / ドーン! / スパッ! / BOOM!).</summary>
+        public void PlayAnime(Vector3 rim, Sticker sticker, bool big)
+        {
+            EnsureInitialized();
+            var cam = Camera.main;
+            var toward = cam != null ? (cam.transform.position - rim).normalized : Vector3.back;
+            if (m_Burst != null)
+            {
+                m_Burst.transform.position = rim - toward * 0.05f;
+                var p = new ParticleSystem.EmitParams { startSize = big ? 1.4f : 0.9f, startLifetime = 0.35f, startColor = Color.white };
+                p.position = m_Burst.transform.position;
+                p.applyShapeToPosition = false;
+                p.velocity = Vector3.zero;
+                m_Burst.Emit(p, 1);
+            }
+            if (m_Sticker != null)
+            {
+                var sheet = m_Sticker.textureSheetAnimation;
+                sheet.startFrame = new ParticleSystem.MinMaxCurve((int)sticker);
+                var at = rim + Vector3.up * 0.55f + toward * 0.25f + Vector3.Cross(Vector3.up, toward).normalized * 0.35f;
+                var size = big ? 0.95f : 0.7f;
+                var p = new ParticleSystem.EmitParams
+                {
+                    position = at, applyShapeToPosition = false, velocity = Vector3.up * 0.25f,
+                    startSize3D = new Vector3(size * 0.444f, size, 1f), startLifetime = 1.1f, startColor = Color.white,
+                    rotation = Random.Range(-12f, 12f),
+                };
+                m_Sticker.Emit(p, 1);
+            }
+        }
+
+        /// <summary>Manga speed lines around the edge of the view for a moment (dunks, buzzer beaters, ZONE).</summary>
+        public void FlashSpeedLines(float seconds)
+        {
+            EnsureInitialized();
+            if (m_SpeedLines == null)
+                return;
+            var cam = Camera.main;
+            if (cam == null)
+                return;
+            if (m_SpeedLinesQuad == null)
+            {
+                var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                quad.name = "Anime Speed Lines";
+                var collider = quad.GetComponent<Collider>();
+                if (collider != null)
+                    Destroy(collider);
+                m_SpeedLinesQuad = quad.GetComponent<MeshRenderer>();
+                m_SpeedLinesMaterial = SheetMaterial(m_AlphaMaterial, m_SpeedLines, "Anime Speed Lines");
+                m_SpeedLinesQuad.sharedMaterial = m_SpeedLinesMaterial;
+                m_SpeedLinesQuad.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                m_SpeedLinesQuad.receiveShadows = false;
+            }
+            var t = m_SpeedLinesQuad.transform;
+            t.SetParent(cam.transform, false);
+            t.localPosition = new Vector3(0f, 0f, 0.6f);
+            t.localRotation = Quaternion.identity;
+            t.localScale = Vector3.one * 1.9f;
+            if (m_SpeedLinesRoutine != null)
+                StopCoroutine(m_SpeedLinesRoutine);
+            m_SpeedLinesRoutine = StartCoroutine(SpeedLinesRoutine(seconds));
+        }
+
+        IEnumerator SpeedLinesRoutine(float seconds)
+        {
+            m_SpeedLinesQuad.enabled = true;
+            var start = Time.time;
+            seconds = Mathf.Max(0.1f, seconds);
+            while (Time.time - start < seconds)
+            {
+                var k = (Time.time - start) / seconds;
+                // Snap in, hold, fade; the lines spin a little and pulse so they feel alive. Kept faint for comfort.
+                var alpha = (k < 0.1f ? k / 0.1f : 1f - Mathf.Clamp01((k - 0.5f) / 0.5f)) * 0.55f;
+                SetTint(m_SpeedLinesMaterial, new Color(1f, 1f, 1f, alpha));
+                m_SpeedLinesQuad.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 40f) * 2f);
+                m_SpeedLinesQuad.transform.localScale = Vector3.one * (1.9f + 0.05f * Mathf.Sin(Time.time * 55f));
+                yield return null;
+            }
+            m_SpeedLinesQuad.enabled = false;
+            m_SpeedLinesRoutine = null;
+        }
+
+        static void SetTint(Material material, Color color)
+        {
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+        }
+
+        /// <summary>A copy of a particle material with an anime sheet on it.</summary>
+        static Material SheetMaterial(Material template, Texture2D texture, string name)
+        {
+            Material material;
+            if (template != null)
+                material = new Material(template);
+            else
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+                material = new Material(shader);
+            }
+            material.name = name;
+            if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
+            if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texture);
+            SetTint(material, Color.white);
+            return material;
+        }
+
+        /// <summary>A one-shot billboard system for sheet sprites (pops in, grows a little, fades).</summary>
+        ParticleSystem MakeSpriteSystem(string name, Transform parent, Material material, int columns, int rows)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 6;
+            main.startSize3D = columns > 1;
+            var emission = ps.emission;
+            emission.enabled = false;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            var pop = new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.12f, 1.15f), new Keyframe(0.25f, 1f), new Keyframe(1f, 1.08f));
+            size.size = new ParticleSystem.MinMaxCurve(1f, pop);
+            var color = ps.colorOverLifetime;
+            color.enabled = true;
+            var fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.65f), new GradientAlphaKey(0f, 1f) });
+            color.color = fade;
+            if (columns * rows > 1)
+            {
+                var sheet = ps.textureSheetAnimation;
+                sheet.enabled = true;
+                sheet.numTilesX = columns;
+                sheet.numTilesY = rows;
+                sheet.animation = ParticleSystemAnimationType.WholeSheet;
+                sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+                sheet.cycleCount = 1;
+            }
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.sortingFudge = -10f; // in front of confetti
+            return ps;
         }
 
         /// <summary>Fire trails on every ball while the streak multiplier is active.</summary>
@@ -199,9 +381,15 @@ namespace BasketArcade.Game
                 var emit = fire || sparkle;
                 if (emit)
                 {
-                    fx.flameMain.startColor = fire
-                        ? new ParticleSystem.MinMaxGradient(FireYellow, FireRed)
-                        : new ParticleSystem.MinMaxGradient(Gold, Color.white);
+                    if (fx.flameIsFire != fire)
+                        UseFlameLook(fx, fire);
+                    // The fire flipbook has its own colours; the plain dots are tinted.
+                    var sheet = fire ? m_FireMaterial != null : m_SparkleMaterial != null;
+                    fx.flameMain.startColor = sheet
+                        ? new ParticleSystem.MinMaxGradient(Color.white)
+                        : fire
+                            ? new ParticleSystem.MinMaxGradient(FireYellow, FireRed)
+                            : new ParticleSystem.MinMaxGradient(Gold, Color.white);
                     if (!fx.flame.isPlaying)
                         fx.flame.Play();
                 }
@@ -485,6 +673,9 @@ namespace BasketArcade.Game
             renderer.receiveShadows = false;
             fx.flame = flame;
             fx.flameMain = main;
+            fx.flameRenderer = renderer;
+            fx.flameIsFire = false;
+            UseFlameLook(fx, true);
 
             // Only the ball's own mesh is tinted for the money ball, not the effects.
             var meshes = new List<Renderer>();
@@ -495,6 +686,43 @@ namespace BasketArcade.Game
             }
             fx.renderers = meshes.ToArray();
             return fx;
+        }
+
+        /// <summary>The ball's particles as the fire flipbook (ON FIRE / ZONE) or sparkles (money ball).</summary>
+        void UseFlameLook(BallFx fx, bool fire)
+        {
+            fx.flameIsFire = fire;
+            var material = fire ? m_FireMaterial : m_SparkleMaterial;
+            fx.flameRenderer.sharedMaterial = material != null ? material : m_AdditiveMaterial;
+            var sheet = fx.flame.textureSheetAnimation;
+            sheet.enabled = fire && m_FireMaterial != null;
+            if (sheet.enabled)
+            {
+                sheet.numTilesX = 4;
+                sheet.numTilesY = 4;
+                sheet.animation = ParticleSystemAnimationType.WholeSheet;
+                sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+                sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 3f);
+            }
+            var main = fx.flameMain;
+            if (fire && m_FireMaterial != null)
+            {
+                main.startSize = new ParticleSystem.MinMaxCurve(0.16f, 0.26f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.45f);
+                main.startRotation = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
+            }
+            else if (!fire && m_SparkleMaterial != null)
+            {
+                main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.13f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.6f);
+                main.startRotation = new ParticleSystem.MinMaxCurve(0f, 0.6f);
+            }
+            else
+            {
+                main.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.14f);
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.2f, 0.4f);
+                main.startRotation = new ParticleSystem.MinMaxCurve(0f);
+            }
         }
 
         TextMeshPro MakePopup(int index)

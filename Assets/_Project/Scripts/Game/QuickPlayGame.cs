@@ -267,6 +267,13 @@ namespace BasketArcade.Game
         public event Action ZoneUsed;
 
         /// <summary>Right stick click / Tab: turns ZONE on when it is READY. Public for tests and UI.</summary>
+        /// <summary>Which anime sticker a basket gets: ドーン! for a dunk, SWISH! for a swish, BOOM! for a three or ON FIRE, スパッ! otherwise.</summary>
+        public static QuickPlayVfx.Sticker StickerFor(bool dunk, bool swish, int points, bool onFire) =>
+            dunk ? QuickPlayVfx.Sticker.Doon
+            : swish ? QuickPlayVfx.Sticker.Swish
+            : points >= 3 || onFire ? QuickPlayVfx.Sticker.Boom
+            : QuickPlayVfx.Sticker.Spa;
+
         public bool ActivateZone()
         {
             // Practice has no end: pressing again turns ZONE off and the cooldown starts.
@@ -292,6 +299,8 @@ namespace BasketArcade.Game
             if (m_Music != null && m_ZoneMusic != null)
                 m_Music.SetOverride(m_ZoneMusic, 0.6f);
             Pulse(1f, 0.3f);
+            if (m_Vfx != null)
+                m_Vfx.FlashSpeedLines(1.2f);
             ShowMessage(Loc.Get("msg.zoneActivated"), ZoneGold, 1.8f);
             Refresh();
             ZoneActivated?.Invoke();
@@ -798,7 +807,11 @@ namespace BasketArcade.Game
                 var newBest = SettleScore();
                 AnnounceResult(newBest, $"<color=#FF5A4A>{Loc.Get("msg.buzzerBeater")}</color> +{total}");
                 if (m_Vfx != null)
+                {
                     m_Vfx.PlayBasket(points, true, $"+{total}", new Color(1f, 0.35f, 0.25f), hoop);
+                    m_Vfx.PlayAnime(hoop, QuickPlayVfx.Sticker.Boom, true);
+                    m_Vfx.FlashSpeedLines(0.8f);
+                }
                 Refresh();
                 Basket?.Invoke(info);
                 return;
@@ -819,6 +832,9 @@ namespace BasketArcade.Game
                 var big = points == 3 || swish || money || dunk;
                 var popupColor = money ? new Color(1f, 0.82f, 0.2f) : points == 3 ? new Color(1f, 0.75f, 0.25f) : color;
                 m_Vfx.PlayBasket(points, big, $"+{total}", popupColor, hoop);
+                m_Vfx.PlayAnime(hoop, StickerFor(dunk, swish, points, onFire), big);
+                if (dunk)
+                    m_Vfx.FlashSpeedLines(0.7f);
             }
             Refresh();
             Basket?.Invoke(info);
