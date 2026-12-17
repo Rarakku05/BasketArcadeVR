@@ -1,0 +1,382 @@
+using System.IO;
+using System.Linq;
+using BasketArcade.Basketball;
+using BasketArcade.Game;
+using BasketArcade.Hoop;
+using BasketArcade.Utilities;
+using BasketArcade.XR;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics;
+using static BasketArcade.EditorTools.AssetBuilder;
+using static BasketArcade.EditorTools.ProjectConfigurator;
+
+namespace BasketArcade.EditorTools
+{
+    /// <summary>
+    /// Builds the Quick Play scene: the milestone 2 room, rack and rig plus a net, scoring, a scoreboard,
+    /// a 3-point line and the 60 second challenge. Menu: Basket Arcade > Quick Play.
+    /// </summary>
+    public static class QuickPlaySceneBuilder
+    {
+        public const string ScenePath = ProjectPaths.Root + "/Scenes/00_QuickPlay/QuickPlay.unity";
+        const string NetMaterialPath = ProjectPaths.Materials + "/M_Net.mat";
+        const string VfxAdditivePath = ProjectPaths.Materials + "/M_VfxAdditive.mat";
+        const string VfxAlphaPath = ProjectPaths.Materials + "/M_VfxAlpha.mat";
+        const string VfxTexturePath = ProjectPaths.Textures + "/Vfx_SoftDot.png";
+
+        [MenuItem("Basket Arcade/Quick Play/Build and Open Quick Play Scene", priority = 0)]
+        public static void BuildAndOpen()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+            Build();
+        }
+
+        /// <summary>Batch entry: -executeMethod BasketArcade.EditorTools.QuickPlaySceneBuilder.BuildBatch</summary>
+        public static void BuildBatch()
+        {
+            try
+            {
+                Build();
+                MainMenuSceneBuilder.Build();
+                EditorApplication.Exit(0);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError($"[BasketArcade QuickPlay] FAILED: {exception}");
+                EditorApplication.Exit(1);
+            }
+        }
+
+        public static void Build()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.RigPrefab) == null ||
+                AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.BallPrefab) == null)
+                AssetBuilder.BuildAll();
+            if (AssetBuilder.UpdateRigGrabRadius())
+                Log($"Rig grab radius set to {AssetBuilder.GrabRadius} m.");
+            if (AssetBuilder.EnsureRigLocomotion())
+                Log("Rig: left-stick walking and right-stick snap turn added.");
+            GeneratedAssets.ApplyImportSettings();
+            JapaneseFontBuilder.Ensure();
+
+            EnsureFolder(Path.GetDirectoryName(ScenePath).Replace('\\', '/'));
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            SceneBuilder.BuildLighting();
+            CourtBuilder.BuildArena();
+
+            // One rack beside the main free-throw line, its front facing the player; the trigger recalls balls anywhere.
+            var pool = SceneBuilder.BuildRack(out var rack);
+            SetInt(pool, "m_Size", 10);
+            var rackRoot = rack.transform;
+            rackRoot.SetPositionAndRotation(new Vector3(1.7f, 0.85f, CourtBuilder.Spawn.z + 0.1f), Quaternion.Euler(0f, 90f, 0f));
+            var rackSo = new SerializedObject(rack);
+            rackSo.FindProperty("m_PlayBounds").boundsValue =
+                new Bounds(rackRoot.InverseTransformPoint(new Vector3(0f, 4f, 0f)), new Vector3(40f, 18f, 40f));
+            rackSo.FindProperty("m_MaxFreeTime").floatValue = 25f;
+            rackSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var main = CourtBuilder.BuildHoop("Hoop (main)", 1, pool, true, out var mainRoot);
+            var other = CourtBuilder.BuildHoop("Hoop (far end)", -1, pool, false, out _);
+            var mover = mainRoot.GetComponent<HoopMover>();
+            var net = main.transform.Find("Net");
+            Check(main != null && other != null, "Rim found");
+
+            var manager = new GameObject("XR Interaction Manager").AddComponent<XRInteractionManager>();
+            var rigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.RigPrefab);
+            var rig = (GameObject)PrefabUtility.InstantiatePrefab(rigPrefab);
+            rig.transform.SetPositionAndRotation(CourtBuilder.Spawn, Quaternion.identity);
+            ConfigureLocomotion(rig, rackRoot.position);
+
+            var simulatorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.DeviceSimulatorPrefab);
+            var bootstrap = new GameObject("Device Simulator Bootstrap (Editor only)").AddComponent<DeviceSimulatorBootstrap>();
+            SetField(bootstrap, "m_SimulatorPrefab", simulatorPrefab);
+
+            var recall = new GameObject("Ball Recall (trigger)").AddComponent<BallRecall>();
+            SetField(recall, "m_Pool", pool);
+            SetField(recall, "m_Manager", manager);
+            var hands = rig.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.XRDirectInteractor>(true)
+                .OrderBy(h => h.handedness == UnityEngine.XR.Interaction.Toolkit.Interactors.InteractorHandedness.Left ? 0 : 1)
+                .Cast<Object>().ToArray();
+            SetArray(recall, "m_Hands", hands);
+
+            BuildBoards(out var scoreText, out var messageText, out var helpText, out var extraScores);
+
+            var audioObject = new GameObject("Hoop Audio");
+            audioObject.transform.position = main.transform.position;
+            var audio = audioObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0.6f;
+            audio.minDistance = 4f;
+
+            var music = new GameObject("Music").AddComponent<MusicPlayer>();
+            SetField(music, "m_Clip", GeneratedAssets.Music("BGM_Game"));
+
+            var vfx = new GameObject("Quick Play VFX").AddComponent<QuickPlayVfx>();
+            SetField(vfx, "m_Detector", main);
+            SetField(vfx, "m_Pool", pool);
+            SetField(vfx, "m_AdditiveMaterial", ParticleMaterial(VfxAdditivePath, true));
+            SetField(vfx, "m_AlphaMaterial", ParticleMaterial(VfxAlphaPath, false));
+
+            var game = new GameObject("Quick Play Game").AddComponent<QuickPlayGame>();
+            SetField(game, "m_Vfx", vfx);
+            SetField(game, "m_HoopMover", mover);
+            SetField(game, "m_Detector", main);
+            SetArray(game, "m_OtherDetectors", new Object[] { other });
+            SetArray(game, "m_ExtraScoreTexts", extraScores.Cast<Object>().ToArray());
+            SetField(game, "m_Pool", pool);
+            SetField(game, "m_Rack", rack);
+            SetField(game, "m_ScoreText", scoreText);
+            SetField(game, "m_MessageText", messageText);
+            SetField(game, "m_HelpText", helpText);
+            SetField(game, "m_Net", net);
+            SetField(game, "m_Audio", audio);
+            SetField(game, "m_Music", music);
+            SetField(game, "m_Recall", recall);
+            SetArray(game, "m_Haptics", rig.GetComponentsInChildren<HapticImpulsePlayer>(true).Cast<Object>().ToArray());
+            SetField(game, "m_SwishClip", GeneratedAssets.Sfx("SFX_Swish"));
+            SetField(game, "m_RimClip", GeneratedAssets.Sfx("SFX_RimClank"));
+            SetField(game, "m_BoardClip", GeneratedAssets.Sfx("SFX_Backboard"));
+            SetField(game, "m_BounceClip", GeneratedAssets.Sfx("SFX_Bounce"));
+            SetField(game, "m_BeepClip", GeneratedAssets.Sfx("SFX_CountdownBeep"));
+            SetField(game, "m_GoClip", GeneratedAssets.Sfx("SFX_Go"));
+            SetField(game, "m_BuzzerClip", GeneratedAssets.Sfx("SFX_Buzzer"));
+            SetField(game, "m_CheerClip", GeneratedAssets.Sfx("SFX_Cheer"));
+            SetField(game, "m_MoneyClip", GeneratedAssets.Sfx("SFX_MoneyBall"));
+            SetField(game, "m_FireClip", GeneratedAssets.Sfx("SFX_OnFire"));
+            SetField(game, "m_GrabClip", GeneratedAssets.Sfx("SFX_Grab"));
+
+            // Keyboard test throws (1-6, 0) so the scene can be checked without a headset.
+            var launcher = new GameObject("Throw Test Launcher (keys 1-6, 0 = all)");
+            var point = new GameObject("Launch Point").transform;
+            point.SetParent(launcher.transform, false);
+            point.position = CourtBuilder.Spawn + new Vector3(0f, 1.45f, 0.15f);
+            var launcherComponent = launcher.AddComponent<ThrowTestLauncher>();
+            SetField(launcherComponent, "m_Pool", pool);
+            SetField(launcherComponent, "m_LaunchPoint", point);
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            Check(File.Exists(ScenePath), "Quick Play scene saved");
+
+            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
+            scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+            Log("Quick Play scene (full-size court) built and added to Build Settings.");
+        }
+
+        /// <summary>Walk anywhere in the arena, but not through the rack or under/behind either backboard.</summary>
+        static void ConfigureLocomotion(GameObject rig, Vector3 rackPosition)
+        {
+            var locomotion = rig.GetComponent<StickLocomotion>();
+            if (locomotion == null)
+                return;
+            var so = new SerializedObject(locomotion);
+            so.FindProperty("m_Bounds").rectValue = CourtBuilder.WalkBounds;
+            var obstacles = so.FindProperty("m_Obstacles");
+            obstacles.arraySize = 3;
+            obstacles.GetArrayElementAtIndex(0).rectValue = Rect.MinMaxRect(rackPosition.x - 0.5f, rackPosition.z - 1.05f, rackPosition.x + 0.55f, rackPosition.z + 1.05f);
+            var nearBoard = CourtBuilder.RimZ + 0.25f;
+            obstacles.GetArrayElementAtIndex(1).rectValue = Rect.MinMaxRect(-1.1f, nearBoard, 1.1f, CourtBuilder.ArenaHalfZ);
+            obstacles.GetArrayElementAtIndex(2).rectValue = Rect.MinMaxRect(-1.1f, -CourtBuilder.ArenaHalfZ, 1.1f, -nearBoard);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            PrefabUtility.RecordPrefabInstancePropertyModifications(locomotion);
+        }
+
+
+        static Material SolidMaterial(string path, Color color, float smoothness)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material != null)
+                return material;
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            material = new Material(shader) { name = Path.GetFileNameWithoutExtension(path) };
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", smoothness);
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        /// <summary>Soft round dot used by every particle, trail and line (generated, no art assets).</summary>
+        static Texture2D SoftDotTexture()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(VfxTexturePath);
+            if (existing != null)
+                return existing;
+            EnsureFolder(ProjectPaths.Textures);
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var dx = (x + 0.5f) / size * 2f - 1f;
+                var dy = (y + 0.5f) / size * 2f - 1f;
+                var r = Mathf.Sqrt(dx * dx + dy * dy);
+                var a = Mathf.Clamp01(1f - r);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            File.WriteAllBytes(VfxTexturePath, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(VfxTexturePath, ImportAssetOptions.ForceUpdate);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(VfxTexturePath);
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(VfxTexturePath);
+        }
+
+        /// <summary>URP Particles/Unlit, transparent, additive (glow) or alpha-blended (confetti).</summary>
+        internal static Material ParticleMaterial(string path, bool additive)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            Check(shader != null, "URP Particles/Unlit shader found");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = Path.GetFileNameWithoutExtension(path) };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = shader;
+            material.SetTexture("_BaseMap", SoftDotTexture());
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Surface", 1f); // transparent
+            material.SetFloat("_Blend", additive ? 2f : 0f); // 2 = additive, 0 = alpha
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)(additive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+            material.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)(additive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_Cull", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            material.SetOverrideTag("RenderType", "Transparent");
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static GameObject Visual(PrimitiveType type, string name, Transform parent, Material material)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
+
+        /// <summary>A diamond-pattern net under the rim. Visual only; the ball drops through it.</summary>
+        internal static Transform BuildNet(Transform rim)
+        {
+            var material = SolidMaterial(NetMaterialPath, new Color(0.96f, 0.96f, 0.96f), 0.15f);
+            var net = new GameObject("Net").transform;
+            net.SetParent(rim, false);
+
+            const int strands = 12;
+            const float topRadius = 0.225f, midRadius = 0.19f, bottomRadius = 0.15f;
+            const float midY = -0.2f, bottomY = -0.42f;
+            for (var i = 0; i < strands; i++)
+            {
+                var a = i / (float)strands * Mathf.PI * 2f;
+                var half = Mathf.PI / strands;
+                var top = Ring(a, topRadius, 0f);
+                Strand(net, top, Ring(a + half, midRadius, midY), material);
+                Strand(net, top, Ring(a - half, midRadius, midY), material);
+                var mid = Ring(a + half, midRadius, midY);
+                Strand(net, mid, Ring(a, bottomRadius, bottomY), material);
+                Strand(net, mid, Ring(a + 2f * half, bottomRadius, bottomY), material);
+            }
+
+            var torus = AssetDatabase.LoadAssetAtPath<Mesh>(ProjectPaths.RimMesh);
+            foreach (var (radius, y) in new[] { (midRadius, midY), (bottomRadius, bottomY) })
+            {
+                var ring = new GameObject("Net Ring");
+                ring.transform.SetParent(net, false);
+                ring.transform.localPosition = new Vector3(0f, y, 0f);
+                ring.transform.localScale = Vector3.one * radius;
+                ring.AddComponent<MeshFilter>().sharedMesh = torus;
+                ring.AddComponent<MeshRenderer>().sharedMaterial = material;
+            }
+            return net;
+        }
+
+        static Vector3 Ring(float angle, float radius, float y) => new Vector3(Mathf.Cos(angle) * radius, y, Mathf.Sin(angle) * radius);
+
+        static void Strand(Transform parent, Vector3 from, Vector3 to, Material material)
+        {
+            var go = Visual(PrimitiveType.Cylinder, "Strand", parent, material);
+            var direction = to - from;
+            go.transform.localPosition = (from + to) * 0.5f;
+            go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, direction.normalized);
+            go.transform.localScale = new Vector3(0.007f, direction.magnitude * 0.5f, 0.007f);
+        }
+
+        static TextMeshPro Text(string name, Vector3 position, Vector3 forward, Vector2 size, float maxFont, TextAlignmentOptions alignment)
+        {
+            var go = new GameObject(name);
+            go.transform.position = position;
+            // TMP reads correctly when its forward points away from the viewer.
+            go.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            var text = go.AddComponent<TextMeshPro>();
+            text.rectTransform.sizeDelta = size;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 0.2f;
+            text.fontSizeMax = maxFont;
+            text.alignment = alignment;
+            text.color = Color.white;
+            text.richText = true;
+            return text;
+        }
+
+        /// <summary>
+        /// Main scoreboard above the main hoop, a four-sided-style box hanging over centre court (two faces),
+        /// a board above the far hoop, and the How To Play board beside the spawn point.
+        /// </summary>
+        static void BuildBoards(out TextMeshPro scoreText, out TextMeshPro messageText, out TextMeshPro helpText, out TextMeshPro[] extraScores)
+        {
+            var z = CourtBuilder.RimZ;
+            SceneBuilder.Box("Scoreboard Panel (main)", null, new Vector3(0f, 4.5f, z + 0.45f), new Vector3(2.4f, 0.8f, 0.06f), "M_MetalDark");
+            scoreText = Text("Scoreboard Text", new Vector3(0f, 4.5f, z + 0.41f), Vector3.forward,
+                new Vector2(2.3f, 0.72f), 3f, TextAlignmentOptions.Center);
+            scoreText.text = "FREE PLAY\nSCORE 0";
+
+            messageText = Text("Message Text", new Vector3(0f, 5.4f, z + 0.3f), Vector3.forward,
+                new Vector2(4.5f, 0.8f), 6f, TextAlignmentOptions.Center);
+            messageText.fontStyle = FontStyles.Bold;
+            messageText.text = "GRAB A BALL!";
+
+            var extras = new System.Collections.Generic.List<TextMeshPro>();
+            SceneBuilder.Box("Centre Scoreboard", null, new Vector3(0f, 6.2f, 0f), new Vector3(3.2f, 1.6f, 2.4f), "M_MetalDark", null, false);
+            SceneBuilder.Box("Centre Scoreboard Cable", null, new Vector3(0f, 7.5f, 0f), new Vector3(0.06f, 1.1f, 0.06f), "M_MetalDark", null, false);
+            extras.Add(Text("Centre Score (faces main end)", new Vector3(0f, 6.2f, 1.22f), Vector3.back,
+                new Vector2(3f, 1.4f), 5f, TextAlignmentOptions.Center));
+            extras.Add(Text("Centre Score (faces far end)", new Vector3(0f, 6.2f, -1.22f), Vector3.forward,
+                new Vector2(3f, 1.4f), 5f, TextAlignmentOptions.Center));
+
+            SceneBuilder.Box("Scoreboard Panel (far)", null, new Vector3(0f, 4.5f, -(z + 0.45f)), new Vector3(2.4f, 0.8f, 0.06f), "M_MetalDark");
+            extras.Add(Text("Scoreboard Text (far)", new Vector3(0f, 4.5f, -(z + 0.41f)), Vector3.back,
+                new Vector2(2.3f, 0.72f), 3f, TextAlignmentOptions.Center));
+            foreach (var extra in extras)
+                extra.text = scoreText.text;
+            extraScores = extras.ToArray();
+
+            var helpPosition = new Vector3(-2.2f, 1.7f, CourtBuilder.Spawn.z + 1.7f);
+            var away = helpPosition - CourtBuilder.Spawn;
+            away.y = 0f;
+            var backing = SceneBuilder.Box("How To Play Board", null, helpPosition + away.normalized * 0.04f, new Vector3(1.8f, 1.55f, 0.04f), "M_MetalDark", null, false);
+            backing.transform.rotation = Quaternion.LookRotation(away.normalized, Vector3.up);
+            helpText = Text("How To Play", helpPosition, away.normalized, new Vector2(1.6f, 1.4f), 1.2f, TextAlignmentOptions.TopLeft);
+            // English in the scene; the game rewrites it in the player's language at start.
+            helpText.text = BasketArcade.UI.Loc.Get("help", BasketArcade.UI.Language.English);
+        }
+    }
+}

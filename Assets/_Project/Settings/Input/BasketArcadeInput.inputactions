@@ -65,7 +65,7 @@
                 { "name": "ResetBalls", "type": "Button", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b05", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false }
             ],
             "bindings": [
-                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b11", "path": "<XRController>{LeftHand}/{MenuButton}", "interactions": "", "processors": "", "groups": "", "action": "CalibrateHeight", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b11", "path": "<XRController>{LeftHand}/{MenuButton}", "interactions": "Hold(duration=1)", "processors": "", "groups": "", "action": "CalibrateHeight", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b12", "path": "<Keyboard>/f1", "interactions": "", "processors": "", "groups": "", "action": "CalibrateHeight", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b13", "path": "<XRController>{LeftHand}/{SecondaryButton}", "interactions": "", "processors": "", "groups": "", "action": "ToggleSeated", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "9c3f6d4b-7e0a-4d85-8a3b-4d5e6f7a8b14", "path": "<Keyboard>/f2", "interactions": "", "processors": "", "groups": "", "action": "ToggleSeated", "isComposite": false, "isPartOfComposite": false },

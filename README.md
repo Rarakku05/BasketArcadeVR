@@ -2,16 +2,35 @@
 
 A single-player VR basketball arcade game in a Japanese game-center setting, for Meta Quest 3 / 3S over PC VR (Quest Link / Air Link). Built with Unity 6000.3.15f1, URP, OpenXR and the XR Interaction Toolkit.
 
-**Current state: Milestones 1 and 2 (project setup, XR rig, basketball grabbing / throwing / physics).** There is no hoop scoring, game mode, arcade environment or online backend yet. See `DEVELOPMENT_LOG.md` for what is done and verified.
+**Current state: playable Quick Play** — main menu, full FIBA-size court with scoring, 60-second challenge, throw assist (incl. God Mode), English / Japanese UI, BGM and SFX. No online backend yet. See `DEVELOPMENT_LOG.md` for what is done and verified.
 
 ## Quick start
 
 1. Open the folder in Unity Hub with **Unity 6000.3.15f1** (do not upgrade the editor).
-2. Open `Assets/_Project/Scenes/04_TestPhysics/TestPhysics.unity`.
+2. Open `Assets/_Project/Scenes/01_MainMenu/MainMenu.unity`.
 3. With a headset: start Quest Link or Air Link, make Meta Quest Link the active OpenXR runtime, then press Play.
-4. Without a headset: press Play. After one second the XR Device Simulator starts (Editor only) and you can drive the hands with mouse and keyboard.
 
-### Controls (test scene)
+### Controls (Quick Play)
+
+| Action | Quest controller |
+| --- | --- |
+| Grab / throw a ball | Grip (either hand), release to throw |
+| Recall the ball to your hand | Trigger with an empty hand |
+| Walk | Left thumbstick |
+| Turn | Right thumbstick |
+| Cycle throw assist (incl. God Mode) | Right thumbstick click |
+| Switch language (EN / JA) | Left thumbstick click |
+| Start 60-second challenge | B or X |
+| Reset the ball rack | A |
+| Back to main menu | Left Menu, short press |
+| Store standing eye height | Left Menu, hold |
+
+## Credits
+
+- Music, sound effects and textures were generated with Higgsfield.
+- Japanese text uses **Noto Sans JP**, licensed under the SIL Open Font License 1.1 (`Assets/_Project/Art/Fonts/NotoSansJP-OFL.txt`).
+
+### Controls (physics test scene, `04_TestPhysics/TestPhysics.unity`)
 
 | Action | Quest controller | Keyboard |
 | --- | --- | --- |

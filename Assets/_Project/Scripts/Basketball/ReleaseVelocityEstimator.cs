@@ -67,22 +67,107 @@ namespace BasketArcade.Basketball
             if (m_Count < 2)
                 return false;
 
-            var newest = Get(m_Count - 1);
-            var cutoff = newest.time - Math.Max(window, 1e-4f);
-
-            var first = m_Count - 1;
-            while (first > 0 && Get(first - 1).time >= cutoff)
-                first--;
-
+            var last = m_Count - 1;
+            var first = FirstInWindow(last, window);
             usedSamples = m_Count - first;
             if (usedSamples < Math.Max(2, minimumSamples))
+                return false;
+
+            return Regress(first, last, out linearVelocity, out angularVelocity);
+        }
+
+        /// <summary>
+        /// Lenient release estimate: looks back over <paramref name="peakWindow"/> seconds and returns the velocity of the
+        /// fastest part of the motion, each candidate smoothed over <paramref name="smoothing"/> seconds.
+        /// Letting go a little after the hand has slowed down still throws at the speed of the real throw;
+        /// letting go a little early uses the speed reached so far.
+        /// A fast backswing pointing against the current motion is ignored so it cannot be picked as the throw.
+        /// </summary>
+        public bool TryEstimatePeak(float peakWindow, float smoothing, int minimumSamples,
+            out Vector3 linearVelocity, out Vector3 angularVelocity, out int usedSamples, float minPeakSpeed = 0f)
+        {
+            linearVelocity = Vector3.zero;
+            angularVelocity = Vector3.zero;
+            usedSamples = 0;
+
+            if (m_Count < 2)
+                return false;
+
+            var last = m_Count - 1;
+            var minimum = Math.Max(2, minimumSamples);
+
+            // The motion right at release decides which earlier samples point "the same way".
+            var latestFirst = FirstInWindow(last, smoothing);
+            if (last - latestFirst + 1 < minimum)
+                latestFirst = Math.Max(0, last - minimum + 1);
+            if (last - latestFirst + 1 < minimum || !Regress(latestFirst, last, out var latestLinear, out var latestAngular))
+                return false;
+
+            linearVelocity = latestLinear;
+            angularVelocity = latestAngular;
+            usedSamples = last - latestFirst + 1;
+            var bestSpeedSq = latestLinear.sqrMagnitude;
+            var latestSpeed = latestLinear.magnitude;
+
+            var newestTime = Get(last).time;
+            var cutoff = newestTime - Math.Max(peakWindow, 1e-4f);
+            for (var end = last - 1; end >= 1 && Get(end).time >= cutoff; end--)
+            {
+                var start = FirstInWindow(end, smoothing);
+                if (end - start + 1 < minimum)
+                    start = end - minimum + 1;
+                if (start < 0)
+                    break;
+                if (!Regress(start, end, out var linear, out var angular))
+                    continue;
+
+                var speedSq = linear.sqrMagnitude;
+                if (speedSq <= bestSpeedSq)
+                    continue;
+                // Once the hand is still clearly moving, a candidate must point roughly the same way (ignores the backswing).
+                if (latestSpeed > 0.5f && Vector3.Dot(linear, latestLinear) <= 0f)
+                    continue;
+
+                bestSpeedSq = speedSq;
+                linearVelocity = linear;
+                angularVelocity = angular;
+                usedSamples = end - start + 1;
+            }
+
+            // Only a real throw earns the lenient timing: a slow move followed by holding still is a gentle drop.
+            if (bestSpeedSq < minPeakSpeed * minPeakSpeed)
+            {
+                linearVelocity = latestLinear;
+                angularVelocity = latestAngular;
+                usedSamples = last - latestFirst + 1;
+            }
+
+            return true;
+        }
+
+        int FirstInWindow(int last, float window)
+        {
+            var cutoff = Get(last).time - Math.Max(window, 1e-4f);
+            var first = last;
+            while (first > 0 && Get(first - 1).time >= cutoff)
+                first--;
+            return first;
+        }
+
+        bool Regress(int first, int last, out Vector3 linearVelocity, out Vector3 angularVelocity)
+        {
+            linearVelocity = Vector3.zero;
+            angularVelocity = Vector3.zero;
+            var newest = Get(last);
+            var count = last - first + 1;
+            if (count < 2)
                 return false;
 
             // Least-squares slope, with time relative to the newest sample for numeric stability.
             double sumT = 0, sumTT = 0;
             double sumX = 0, sumY = 0, sumZ = 0;
             double sumTX = 0, sumTY = 0, sumTZ = 0;
-            for (var i = first; i < m_Count; i++)
+            for (var i = first; i <= last; i++)
             {
                 var s = Get(i);
                 var t = s.time - newest.time;
@@ -96,7 +181,7 @@ namespace BasketArcade.Basketball
                 sumTZ += t * s.position.z;
             }
 
-            double n = usedSamples;
+            double n = count;
             var denominator = n * sumTT - sumT * sumT;
             if (denominator <= 1e-12)
                 return false;
@@ -108,7 +193,7 @@ namespace BasketArcade.Basketball
 
             // Accumulate rotation step by step so turns larger than 180 degrees across the window are not lost.
             var angular = Vector3.zero;
-            for (var i = first + 1; i < m_Count; i++)
+            for (var i = first + 1; i <= last; i++)
             {
                 var a = Get(i - 1);
                 var b = Get(i);

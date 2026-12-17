@@ -166,9 +166,56 @@ namespace BasketArcade.Basketball
             if (m_ThrowSettings == null)
                 return new ReleaseResult(Vector3.zero, Vector3.zero, 0f, false, true, false);
 
-            var valid = m_Estimator.TryEstimate(m_ThrowSettings.sampleWindow, m_ThrowSettings.minimumSamples,
-                out var linear, out var angular, out _);
-            return ThrowCalculator.Compute(valid, linear, angular, m_ThrowSettings, ThrowSensitivity.Value);
+            Vector3 linear, angular;
+            bool valid;
+            if (m_ThrowSettings.usePeakRelease)
+                valid = m_Estimator.TryEstimatePeak(m_ThrowSettings.peakWindow, m_ThrowSettings.peakSmoothing,
+                    m_ThrowSettings.minimumSamples, out linear, out angular, out _, m_ThrowSettings.peakMinSpeed);
+            else
+                valid = m_Estimator.TryEstimate(m_ThrowSettings.sampleWindow, m_ThrowSettings.minimumSamples,
+                    out linear, out angular, out _);
+
+            var release = ThrowCalculator.Compute(valid, linear, angular, m_ThrowSettings, ThrowSensitivity.Value);
+
+            if (!TryGetSamplePosition(out var position))
+                return release;
+            var look = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+            var target = ThrowAssist.TargetFor(position, release.linearVelocity, look);
+            if (target == null)
+                return release;
+
+            var damping = Ball.PhysicsSettings != null ? Ball.PhysicsSettings.linearDamping : 0f;
+            if (ThrowAssistSetting.IsGodMode)
+                return ThrowCalculator.ApplyGodMode(release, position, target.CentrePoint, Physics.gravity,
+                    m_ThrowSettings, Time.fixedDeltaTime, damping);
+            return ThrowCalculator.ApplyAssist(release, position, target.AimPoint, Physics.gravity,
+                ThrowAssistSetting.Strength, m_ThrowSettings, Time.fixedDeltaTime, damping);
+        }
+
+        bool TryGetSamplePosition(out Vector3 position)
+        {
+            position = transform.position;
+            if (m_TrackedInteractor == null)
+                return true;
+            var attach = m_TrackedInteractor.GetAttachTransform(this);
+            if (attach != null)
+                position = attach.TransformPoint(m_LocalCentreOffset);
+            return true;
+        }
+
+        /// <summary>
+        /// The release the ball would get if it were let go right now (assist included), for the aim preview.
+        /// Has no side effects.
+        /// </summary>
+        public bool TryPreviewRelease(out ReleaseResult release, out Vector3 releasePosition)
+        {
+            release = default;
+            releasePosition = transform.position;
+            if (!isSelected || m_TrackedInteractor == null || m_Estimator == null)
+                return false;
+            TryGetSamplePosition(out releasePosition);
+            release = ComputeRelease();
+            return release.estimateValid;
         }
 
         /// <summary>Forces the ball out of any hand without throwing it (used when resetting the rack).</summary>

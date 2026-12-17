@@ -24,8 +24,10 @@ namespace BasketArcade.XR
             if (m_AxisAction == null || m_AxisAction.action == null || m_ThrowSettings == null)
                 return;
 
-            var y = m_AxisAction.action.ReadValue<Vector2>().y;
-            if (m_Armed && Mathf.Abs(y) >= m_Threshold)
+            var stick = m_AxisAction.action.ReadValue<Vector2>();
+            var y = stick.y;
+            // Up / down only: left / right on the same stick is the snap turn.
+            if (m_Armed && Mathf.Abs(y) >= m_Threshold && Mathf.Abs(y) > Mathf.Abs(stick.x) * 1.5f)
             {
                 m_Armed = false;
                 Step(y > 0f ? 1 : -1);

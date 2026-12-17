@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "BasketArcade.Runtime",
+        "Unity.TextMeshPro",
         "BasketArcade.Editor",
         "Unity.InputSystem",
         "Unity.XR.Interaction.Toolkit",

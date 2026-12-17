@@ -323,6 +323,7 @@ GameObject:
   - component: {fileID: 385911532945177920}
   - component: {fileID: 2209227625791747517}
   - component: {fileID: 5372257597056382398}
+  - component: {fileID: 4070571649950324787}
   m_Layer: 0
   m_Name: XR Rig (Basket Arcade)
   m_TagString: Untagged
@@ -410,6 +411,35 @@ MonoBehaviour:
   m_ThrowSettings: {fileID: 11400000, guid: 8bd49f849bebaf5409d98acd595b2ae4, type: 2}
   m_Step: 0.05
   m_Threshold: 0.7
+--- !u!114 &4070571649950324787
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1085637188580379299}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1cf8e113670c6044db3ebd75a827f03f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BasketArcade.Runtime::BasketArcade.XR.StickLocomotion
+  m_Origin: {fileID: 7979656711500328038}
+  m_Speed: 2
+  m_Deadzone: 0.15
+  m_SnapAngle: 45
+  m_SnapThreshold: 0.75
+  m_Bounds:
+    serializedVersion: 2
+    x: -4.65
+    y: -2.65
+    width: 9.3
+    height: 4.8500004
+  m_Obstacles:
+  - serializedVersion: 2
+    x: -0.95
+    y: 0.15
+    width: 1.9
+    height: 0.70000005
 --- !u!1 &1136350330660228548
 GameObject:
   m_ObjectHideFlags: 0
@@ -856,7 +886,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.09
+  m_Radius: 0.13
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &4980230062764062614
 MonoBehaviour:
@@ -1409,7 +1439,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.09
+  m_Radius: 0.13
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &933321293356764534
 MonoBehaviour:

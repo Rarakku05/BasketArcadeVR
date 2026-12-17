@@ -236,6 +236,8 @@ namespace BasketArcade.EditorTools
             PhysicsMat("PM_Basketball", ball.bounciness, ball.dynamicFriction, ball.staticFriction, ball.bounceCombine, ball.frictionCombine);
             // Surfaces: the ball's own bounciness wins (Maximum), these set friction and allow per-surface tuning later.
             PhysicsMat("PM_Floor", 0.0f, 0.6f, 0.7f, PhysicsMaterialCombine.Average, PhysicsMaterialCombine.Average);
+            // Rim bounce can't be lowered here: the ball's Maximum bounce combine always wins. Quick Play's
+            // HoopScoreDetector removes a third of the rebound speed after rim hits instead.
             PhysicsMat("PM_RimSteel", 0.0f, 0.35f, 0.4f, PhysicsMaterialCombine.Average, PhysicsMaterialCombine.Average);
             PhysicsMat("PM_Backboard", 0.0f, 0.3f, 0.35f, PhysicsMaterialCombine.Average, PhysicsMaterialCombine.Average);
         }
@@ -418,6 +420,8 @@ namespace BasketArcade.EditorTools
                 SetField(sensitivity, "m_AxisAction", ActionRef("Player/ThrowSensitivity"));
                 SetField(sensitivity, "m_ThrowSettings", throwSettings);
 
+                AddLocomotion(root, origin);
+
                 PrefabUtility.SaveAsPrefabAsset(root, ProjectPaths.RigPrefab, out var success);
                 Check(success, "XR rig prefab saved");
             }
@@ -455,7 +459,7 @@ namespace BasketArcade.EditorTools
             interactorObject.transform.localPosition = new Vector3(0f, -0.01f, 0.03f);
             var trigger = interactorObject.AddComponent<SphereCollider>();
             trigger.isTrigger = true;
-            trigger.radius = 0.09f;
+            trigger.radius = GrabRadius; // generous so grabbing and catching don't need precise aim
             var interactor = interactorObject.AddComponent<XRDirectInteractor>();
             interactor.improveAccuracyWithSphereCollider = true;
             interactor.selectInput.inputSourceMode = XRInputButtonReader.InputSourceMode.InputActionReference;
@@ -472,6 +476,72 @@ namespace BasketArcade.EditorTools
                 Quaternion.Euler(50f, 0f, 0f), new Vector3(0.085f, 0.004f, 0.085f), accent);
             Primitive(PrimitiveType.Sphere, "Grab Point", model.transform, interactorObject.transform.localPosition,
                 Quaternion.identity, Vector3.one * 0.02f, accent);
+        }
+
+        public const float GrabRadius = 0.13f;
+
+        /// <summary>
+        /// Sets the grab sphere radius on the existing rig prefab without rebuilding it (keeps every other setting
+        /// and object id, so scenes that use the rig stay intact). Returns true if anything changed.
+        /// </summary>
+        public static bool UpdateRigGrabRadius()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.RigPrefab) == null)
+                return false;
+            var root = PrefabUtility.LoadPrefabContents(ProjectPaths.RigPrefab);
+            try
+            {
+                var changed = false;
+                foreach (var interactor in root.GetComponentsInChildren<XRDirectInteractor>(true))
+                {
+                    var sphere = interactor.GetComponent<SphereCollider>();
+                    if (sphere != null && !Mathf.Approximately(sphere.radius, GrabRadius))
+                    {
+                        sphere.radius = GrabRadius;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                    PrefabUtility.SaveAsPrefabAsset(root, ProjectPaths.RigPrefab);
+                return changed;
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        static void AddLocomotion(GameObject root, XROrigin origin)
+        {
+            var locomotion = root.GetComponent<StickLocomotion>();
+            if (locomotion == null)
+                locomotion = root.AddComponent<StickLocomotion>();
+            SetField(locomotion, "m_Origin", origin);
+        }
+
+        /// <summary>
+        /// Adds left-stick walking and right-stick snap turn to the existing rig prefab without rebuilding it
+        /// (keeps every other setting and object id). Returns true if the prefab changed.
+        /// </summary>
+        public static bool EnsureRigLocomotion()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.RigPrefab) == null)
+                return false;
+            var root = PrefabUtility.LoadPrefabContents(ProjectPaths.RigPrefab);
+            try
+            {
+                var existing = root.GetComponent<StickLocomotion>();
+                var origin = root.GetComponent<XROrigin>();
+                if (existing != null && new SerializedObject(existing).FindProperty("m_Origin").objectReferenceValue == origin)
+                    return false;
+                AddLocomotion(root, origin);
+                PrefabUtility.SaveAsPrefabAsset(root, ProjectPaths.RigPrefab);
+                return true;
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
         }
 
         static void Primitive(PrimitiveType type, string name, Transform parent, Vector3 position, Quaternion rotation,

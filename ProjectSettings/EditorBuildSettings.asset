@@ -6,6 +6,12 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Project/Scenes/01_MainMenu/MainMenu.unity
+    guid: 73e3643a0d122e34bb1750e2d2ba2365
+  - enabled: 1
+    path: Assets/_Project/Scenes/00_QuickPlay/QuickPlay.unity
+    guid: e6c171d7f50a7c94bb1ee1346325c275
+  - enabled: 1
     path: Assets/_Project/Scenes/04_TestPhysics/TestPhysics.unity
     guid: 3b83eddce8b659c40acf48bb69d647ee
   m_configObjects:

@@ -64,9 +64,9 @@ namespace BasketArcade.EditorTools
             Log("Test physics scene built and added to Build Settings.");
         }
 
-        static Material Mat(string name) => AssetDatabase.LoadAssetAtPath<Material>($"{ProjectPaths.Materials}/{name}.mat");
+        internal static Material Mat(string name) => AssetDatabase.LoadAssetAtPath<Material>($"{ProjectPaths.Materials}/{name}.mat");
 
-        static GameObject Box(string name, Transform parent, Vector3 localPosition, Vector3 size, string material,
+        internal static GameObject Box(string name, Transform parent, Vector3 localPosition, Vector3 size, string material,
             string physicsMaterial = null, bool collider = true)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -84,7 +84,7 @@ namespace BasketArcade.EditorTools
             return go;
         }
 
-        static void BuildLighting()
+        internal static void BuildLighting()
         {
             var lightObject = new GameObject("Directional Light");
             var light = lightObject.AddComponent<Light>();
@@ -100,7 +100,7 @@ namespace BasketArcade.EditorTools
             RenderSettings.ambientGroundColor = new Color(0.15f, 0.14f, 0.13f);
         }
 
-        static void BuildRoom()
+        internal static void BuildRoom()
         {
             var room = new GameObject("Room").transform;
             // Thick floor (top at y = 0) so continuous collision has volume to work with.
@@ -114,7 +114,7 @@ namespace BasketArcade.EditorTools
                 Box($"Marker {z} m", room, new Vector3(0f, 0.001f, z), new Vector3(0.6f, 0.002f, 0.03f), "M_FloorMarking", collider: false);
         }
 
-        static void BuildHoopFixture()
+        internal static void BuildHoopFixture()
         {
             var hoop = new GameObject("Hoop Test Fixture").transform;
 
@@ -165,7 +165,7 @@ namespace BasketArcade.EditorTools
             }
         }
 
-        static BasketballPool BuildRack(out BasketballRack rack)
+        internal static BasketballPool BuildRack(out BasketballRack rack)
         {
             var rackRoot = new GameObject("Ball Rack");
             rackRoot.transform.position = new Vector3(0f, 0.85f, 0.5f);

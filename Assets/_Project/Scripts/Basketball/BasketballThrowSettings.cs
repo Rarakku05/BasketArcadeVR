@@ -19,6 +19,34 @@ namespace BasketArcade.Basketball
         [Tooltip("Minimum samples inside the window before a throw velocity is trusted.")]
         [Range(2, 10)] public int minimumSamples = 3;
 
+        [Header("Lenient release timing")]
+        [Tooltip("Use the fastest part of the recent throw motion instead of the speed at the instant of release, " +
+                 "so letting go a little late (after the hand slowed down) still throws at full speed.")]
+        public bool usePeakRelease = true;
+
+        [Tooltip("How far back (seconds) to look for the fastest part of the throw.")]
+        [Range(0.05f, 0.4f)] public float peakWindow = 0.2f;
+
+        [Tooltip("Each peak candidate is a least-squares velocity over this many seconds (smooths tracking jitter).")]
+        [Range(0.02f, 0.1f)] public float peakSmoothing = 0.045f;
+
+        [Tooltip("The peak only counts if the hand reached at least this speed (m/s). Slower moves use the speed at " +
+                 "release, so lifting the ball and holding still still lets it drop gently.")]
+        [Range(0f, 3f)] public float peakMinSpeed = 1.0f;
+
+        [Header("Throw assist")]
+        [Tooltip("Assist only touches throws faster than this (m/s), so drops and gentle tosses stay natural.")]
+        [Range(0f, 4f)] public float assistMinSpeed = 1.2f;
+
+        [Tooltip("Assist only touches throws whose horizontal direction is within this angle of the hoop.")]
+        [Range(5f, 90f)] public float assistMaxAngle = 40f;
+
+        [Tooltip("Height above the rim centre the assist aims at (metres).")]
+        [Range(0f, 0.3f)] public float assistTargetHeight = 0.05f;
+
+        [Tooltip("Spin cap for assisted throws (rad/s). Lower than maxSpin so the ball doesn't skid off the rim.")]
+        [Range(0f, 40f)] public float assistMaxSpin = 14f;
+
         [Header("Linear velocity")]
         [Tooltip("Base multiplier on the measured hand velocity. 1 = physically exact.")]
         [Range(0.5f, 2f)] public float velocityScale = 1.0f;
