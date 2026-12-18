@@ -28,6 +28,10 @@ namespace BasketArcade.Match
         public Vector3 LookAt { get; set; }
         /// <summary>Hands up to contest a shot.</summary>
         public bool Contesting { get; set; }
+        /// <summary>Open and asking for the ball: right hand up and "HERE!" over the head.</summary>
+        public bool CallingForBall { get; set; }
+
+        TextMeshPro m_CallLabel;
         public float HeldSince { get; private set; }
 
         Transform m_LeftHand, m_RightHand;
@@ -206,14 +210,58 @@ namespace BasketArcade.Match
             var up = Contesting ? 1f : 0f;
             if (m_LeftHand != null)
                 m_LeftHand.localPosition = Vector3.Lerp(new Vector3(-0.32f, 1.0f, 0.2f), new Vector3(-0.28f, 2.25f, 0.15f), up);
+            var rightUp = Contesting || CallingForBall ? 1f : 0f;
             if (m_RightHand != null && !HasBall)
-                m_RightHand.localPosition = Vector3.Lerp(new Vector3(0.32f, 1.0f, 0.2f), new Vector3(0.28f, 2.25f, 0.15f), up);
+                m_RightHand.localPosition = Vector3.Lerp(new Vector3(0.32f, 1.0f, 0.2f), new Vector3(0.28f, 2.25f, 0.15f), rightUp);
+            UpdateCallLabel();
 
             if (HasBall)
                 CarryBall(deltaTime);
         }
 
         public float MoveSpeed => m_Velocity.magnitude;
+
+        void UpdateCallLabel()
+        {
+            var show = CallingForBall && !HasBall;
+            if (show && m_CallLabel == null)
+                m_CallLabel = MakeCallLabel(transform, "Call (HERE!)");
+            if (m_CallLabel == null)
+                return;
+            m_CallLabel.enabled = show;
+            if (show)
+                PlaceCallLabel(m_CallLabel, transform.position + Vector3.up * (Height + 0.45f + JumpOffset));
+        }
+
+        /// <summary>The "HERE!" bubble used by the bots and the player: bold, yellow, faces the camera.</summary>
+        public static TextMeshPro MakeCallLabel(Transform parent, string name)
+        {
+            var label = new GameObject(name).AddComponent<TextMeshPro>();
+            label.transform.SetParent(parent, false);
+            label.fontSize = 3.2f;
+            label.fontStyle = FontStyles.Bold | FontStyles.Italic;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = new Color(1f, 0.86f, 0.2f);
+            label.rectTransform.sizeDelta = new Vector2(1.6f, 0.5f);
+            label.enabled = false;
+            return label;
+        }
+
+        /// <summary>Puts a call bubble at <paramref name="position"/> facing the camera, with a little bounce.</summary>
+        public static void PlaceCallLabel(TextMeshPro label, Vector3 position)
+        {
+            var text = UI.Loc.Get("match.here");
+            if (label.text != text)
+            {
+                label.text = text;
+                UI.JapaneseFont.Apply(label.gameObject);
+            }
+            var bounce = Mathf.Abs(Mathf.Sin(Time.time * 7f)) * 0.06f;
+            label.transform.position = position + Vector3.up * bounce;
+            var cam = Camera.main;
+            if (cam != null)
+                label.transform.rotation = Quaternion.LookRotation(label.transform.position - cam.transform.position, Vector3.up);
+        }
 
         /// <summary>Takes the ball: kinematic in the hand, not grabbable by the player (no reach-in steals).</summary>
         public void TakeBall(Ball ball)

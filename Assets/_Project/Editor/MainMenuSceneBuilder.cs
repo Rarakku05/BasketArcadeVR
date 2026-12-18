@@ -462,6 +462,10 @@ namespace BasketArcade.EditorTools
             controls = Label("Controls", panel.transform, new Vector2(-395f, 10f), new Vector2(760f, 600f), 34f);
             controls.alignment = TextAlignmentOptions.TopLeft;
             controls.lineSpacing = 8f;
+            // Shrinks a little when a language needs more lines, never past the panel.
+            controls.enableAutoSizing = true;
+            controls.fontSizeMin = 24f;
+            controls.fontSizeMax = 34f;
             controls.text = Loc.Get("howto.controls", Language.English);
             scoring = Label("Scoring", panel.transform, new Vector2(395f, 10f), new Vector2(760f, 600f), 34f);
             scoring.alignment = TextAlignmentOptions.TopLeft;

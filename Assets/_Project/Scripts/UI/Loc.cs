@@ -161,6 +161,7 @@ namespace BasketArcade.UI
             ["match.win"] = new[] { "YOU WIN!", "勝利！" },
             ["match.lose"] = new[] { "YOU LOSE", "敗北" },
             ["match.rematch"] = new[] { "B / Enter: rematch   Menu: title", "B / Enter: もう一度　メニュー: タイトルへ" },
+            ["match.here"] = new[] { "HERE!", "こっち！" },
             ["match.assistBy"] = new[] { "assist {0}", "アシスト {0}" },
             ["match.final"] = new[] { "FINAL", "試合終了" },
             ["match.fouls"] = new[] { "FOULS", "ファウル" },
@@ -235,7 +236,9 @@ namespace BasketArcade.UI
                 "<b>TRIGGER</b> (empty hand): the ball comes to you\n" +
                 "<b>Left stick</b>: walk    <b>Right stick</b>: turn\n" +
                 "<b>B</b> or <b>X</b>: start the 60s challenge\n" +
-                "<b>A</b>: reset the ball rack\n" +
+                "<b>A</b>: jump (hold 1 s: reset the ball rack)\n" +
+                "<b>X</b> in a match: pass to the teammate you look at\n" +
+                "  (empty hands: call for the ball, HERE!)\n" +
                 "<b>Right stick click</b>: <color=#FF7A3A>ZONE</color> when the meter on your\n" +
                 "  left wrist is full: the ball is on fire and every shot\n" +
                 "  is perfect until the ZONE music ends (Practice: press again to stop)\n" +
@@ -248,7 +251,9 @@ namespace BasketArcade.UI
                 "<b>トリガー</b> (手が空いてる時): ボールが手元に来る\n" +
                 "<b>左スティック</b>: 移動　<b>右スティック</b>: 向きを変える\n" +
                 "<b>B</b> か <b>X</b>: 60秒チャレンジ開始\n" +
-                "<b>A</b>: ボールラックをリセット\n" +
+                "<b>A</b>: ジャンプ (1秒長押し: ボールラックをリセット)\n" +
+                "<b>X</b> (試合中): 見ている味方にパス\n" +
+                "  (手が空いてる時: 「こっち！」とボールを呼ぶ)\n" +
                 "<b>右スティック押し込み</b>: 左手首のメーターが満タンで<color=#FF7A3A>ゾーン</color>\n" +
                 "  ボールが燃えて、ゾーンBGMが終わるまで全部のシュートが入る (練習: もう一度押すと終了)\n" +
                 "<b>左スティック押し込み</b>: English / 日本語 (タイトルの「設定」でも変更できます)\n" +

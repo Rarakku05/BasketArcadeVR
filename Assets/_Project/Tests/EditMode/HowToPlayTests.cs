@@ -30,7 +30,7 @@ namespace BasketArcade.Tests.EditMode
         public void HowToPlay_DescribesTheRealControlsAndRules()
         {
             var controls = Loc.Get("howto.controls", Language.English);
-            foreach (var part in new[] { "GRIP", "TRIGGER", "Left stick", "Right stick", "B</b> or <b>X", "<b>A</b>", "Right stick click", "ZONE", "Left stick click", "Menu" })
+            foreach (var part in new[] { "GRIP", "TRIGGER", "Left stick", "Right stick", "B</b> or <b>X", "<b>A</b>", "<b>X</b> in a match", "call for the ball", "Right stick click", "ZONE", "Left stick click", "Menu" })
                 StringAssert.Contains(part, controls);
             foreach (var gone in new[] { "NORMAL", "OFF", "GOD MODE" })
                 StringAssert.DoesNotContain(gone, controls);

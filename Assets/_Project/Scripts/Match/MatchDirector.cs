@@ -6,6 +6,7 @@ using BasketArcade.UI;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics;
 using Ball = BasketArcade.Basketball.Basketball;
 
 namespace BasketArcade.Match
@@ -42,6 +43,8 @@ namespace BasketArcade.Match
         [Tooltip("Ace's player model for the bots (Art/Characters/Bot/Player_Bot); capsules when empty.")]
         [SerializeField] GameObject m_BotModel;
         [SerializeField] DunkDetector m_Dunk;
+        [Tooltip("Your shout when you call for the ball (X with empty hands). Silent when empty: a placeholder slot.")]
+        [SerializeField] AudioClip m_CallClip;
 
         static readonly Color HomeColour = new Color(0.95f, 0.45f, 0.1f);
         static readonly Color AwayColour = new Color(0.15f, 0.4f, 0.95f);
@@ -55,6 +58,12 @@ namespace BasketArcade.Match
         readonly List<MatchBot> m_Away = new List<MatchBot>();
         AudioSource m_Audio;
         InputAction m_Rematch;
+        InputAction m_PassOrCall;
+        MatchBot m_PassTarget;
+        float m_PassTargetUntil;
+        MatchBot m_PendingQuickPass;
+        float m_PlayerCallUntil;
+        TMPro.TextMeshPro m_PlayerCallLabel;
 
         float m_PhaseTime;
         Team m_InboundTeam;
@@ -79,6 +88,12 @@ namespace BasketArcade.Match
         public bool IsMatch => m_Phase != Phase.Off;
         public IReadOnlyList<MatchBot> Bots => m_Bots;
         public string PhaseName => m_Phase.ToString();
+        /// <summary>The teammate a pass is on its way to, or null.</summary>
+        public MatchBot PassTarget => Time.time < m_PassTargetUntil ? m_PassTarget : null;
+        /// <summary>True while the player's "HERE!" call is up.</summary>
+        public bool PlayerCalling => Time.time < m_PlayerCallUntil;
+        /// <summary>How long a call for the ball lasts (seconds).</summary>
+        public const float CallTime = 2.5f;
 
         float Difficulty01 => GameLaunch.Difficulty == BotDifficulty.Easy ? 0f : GameLaunch.Difficulty == BotDifficulty.Hard ? 1f : 0.5f;
 
@@ -96,6 +111,7 @@ namespace BasketArcade.Match
         void OnDestroy()
         {
             m_Rematch?.Dispose();
+            m_PassOrCall?.Dispose();
             if (m_Ball != null)
             {
                 m_Ball.Released -= OnReleased;
@@ -124,6 +140,12 @@ namespace BasketArcade.Match
             m_Rematch.AddBinding("<Keyboard>/enter");
             m_Rematch.performed += _ => { if (m_Phase == Phase.Final && Time.time - m_FinalAt > 3f && !NameEntryKeyboard.IsOpen) GameLaunch.Launch(GameLaunch.Mode); };
             m_Rematch.Enable();
+            // X (left hand): with the ball, pass to the teammate you look at; without it, call for the ball.
+            m_PassOrCall = new InputAction("Pass / Call", InputActionType.Button);
+            m_PassOrCall.AddBinding("<XRController>{LeftHand}/{PrimaryButton}");
+            m_PassOrCall.AddBinding("<Keyboard>/p");
+            m_PassOrCall.performed += _ => PassOrCall();
+            m_PassOrCall.Enable();
 
             // One ball: the rack, its reset and the trigger recall are put away.
             if (m_Rack != null)
@@ -249,6 +271,7 @@ namespace BasketArcade.Match
             }
 
             UpdateBots(dt);
+            UpdatePlayerCallLabel();
             if (Mathf.Repeat(Time.time, 0.25f) < dt)
                 m_Game?.RefreshBoards();
         }
@@ -340,8 +363,21 @@ namespace BasketArcade.Match
             }
             if (m_PlayerStats == null)
                 return;
-            // The player's throw: a shot when it heads for the hoop HOME attacks, otherwise a pass.
             m_LastReleaseBy = m_PlayerStats;
+            if (m_PendingQuickPass != null)
+            {
+                // The X pass: already aimed at the teammate.
+                var to = m_PendingQuickPass;
+                m_PendingQuickPass = null;
+                m_LastReleaseWasShot = false;
+                m_PassFrom = m_PlayerStats;
+                m_PassTime = Time.time;
+                SendPassTo(to, ball.Body.position);
+                if (m_Phase == Phase.Inbound && m_InboundTeam == Team.Home)
+                    GoLive();
+                return;
+            }
+            // The player's throw: a shot when it heads for the hoop HOME attacks, otherwise a pass.
             var rim = RimFor(Team.Home);
             var toRim = Flat(rim - ball.LastReleasePosition);
             var dir = Flat(release.linearVelocity);
@@ -352,9 +388,108 @@ namespace BasketArcade.Match
             {
                 m_PassFrom = m_PlayerStats;
                 m_PassTime = Time.time;
+                // A throw roughly at a teammate is helped to their hands.
+                if (MatchPassing.IsPassSpeed(release.linearVelocity))
+                {
+                    var mate = PickTeammate(ball.LastReleasePosition, release.linearVelocity, MatchPassing.AssistCone);
+                    if (mate != null)
+                        SendPassTo(mate, ball.Body.position);
+                }
             }
             if (m_Phase == Phase.Inbound && m_InboundTeam == Team.Home)
                 GoLive();
+        }
+
+        // ---------- Passing and calling for the ball ----------
+
+        MatchBot PickTeammate(Vector3 from, Vector3 direction, float cone)
+        {
+            var positions = new List<Vector3>(m_Home.Count);
+            foreach (var bot in m_Home)
+                positions.Add(bot.Position);
+            var index = MatchPassing.PickInCone(from, direction, positions, cone);
+            return index >= 0 ? m_Home[index] : null;
+        }
+
+        /// <summary>Sends the loose ball to a teammate's chest; the teammate stops and catches it.</summary>
+        void SendPassTo(MatchBot mate, Vector3 from)
+        {
+            if (mate == null || m_Ball == null || m_Ball.Body.isKinematic)
+                return;
+            m_Ball.Body.linearVelocity = MatchPassing.Velocity(from, mate.ChestPoint, Physics.gravity, out var time);
+            m_PassTarget = mate;
+            m_PassTargetUntil = Time.time + time + 0.6f;
+        }
+
+        /// <summary>X: with the ball, pass to the teammate you look at; with empty hands, call for the ball.</summary>
+        public void PassOrCall()
+        {
+            if (NameEntryKeyboard.IsOpen || (m_Phase != Phase.Live && m_Phase != Phase.Inbound))
+                return;
+            if (PlayerHolding)
+                QuickPass();
+            else
+                CallForBall();
+        }
+
+        /// <summary>One-press pass to the teammate you look at (or the nearest one to where you look).</summary>
+        public bool QuickPass()
+        {
+            if (!PlayerHolding || m_Home.Count == 0 || m_Origin == null || m_Origin.Camera == null)
+                return false;
+            var look = m_Origin.Camera.transform.forward;
+            var mate = PickTeammate(PlayerPosition, look, MatchPassing.LookCone) ?? PickTeammate(PlayerPosition, look, 180f);
+            if (mate == null)
+                return false;
+            var grab = m_Ball.GetComponent<BasketballGrabInteractable>();
+            if (grab == null)
+                return false;
+            var from = m_Ball.Body.position;
+            var velocity = MatchPassing.Velocity(from, mate.ChestPoint, Physics.gravity, out _);
+            m_PendingQuickPass = mate;
+            if (grab.ReleaseWith(new ReleaseResult(velocity, Vector3.zero, velocity.magnitude, false, false, true, true)))
+                return true;
+            m_PendingQuickPass = null;
+            return false;
+        }
+
+        /// <summary>"HERE!": a teammate with the ball passes to you soon if the lane is open.</summary>
+        public void CallForBall()
+        {
+            m_PlayerCallUntil = Time.time + CallTime;
+            var holder = Holder;
+            if (holder != null && holder.Team == Team.Home)
+                m_BotDecisionAt = Mathf.Min(m_BotDecisionAt, Time.time + 0.25f);
+            if (m_CallClip != null && m_Audio != null)
+                m_Audio.PlayOneShot(m_CallClip, 0.9f);
+            if (m_Origin != null)
+            {
+                foreach (var haptics in m_Origin.GetComponentsInChildren<HapticImpulsePlayer>())
+                    haptics.SendHapticImpulse(0.35f, 0.08f);
+            }
+        }
+
+        /// <summary>True when the lane from <paramref name="from"/> to <paramref name="to"/> has no opponent of <paramref name="team"/> in it.</summary>
+        bool LaneOpen(Vector3 from, Vector3 to, Team team)
+        {
+            var opponents = new List<Vector3>();
+            foreach (var m in Members(MatchState.Other(team)))
+                opponents.Add(m.position);
+            return MatchPassing.LaneOpen(from, to, opponents);
+        }
+
+        void UpdatePlayerCallLabel()
+        {
+            var show = PlayerCalling && m_Origin != null && m_Origin.Camera != null;
+            if (show && m_PlayerCallLabel == null)
+                m_PlayerCallLabel = MatchBot.MakeCallLabel(transform, "Player Call (HERE!)");
+            if (m_PlayerCallLabel == null)
+                return;
+            m_PlayerCallLabel.enabled = show;
+            if (!show)
+                return;
+            var head = m_Origin.Camera.transform.position;
+            MatchBot.PlaceCallLabel(m_PlayerCallLabel, head + Vector3.up * 0.55f);
         }
 
         void OnShotReleased(PlayerStats shooter, Vector3 from)
@@ -879,6 +1014,7 @@ namespace BasketArcade.Match
                 var ownRim = Flat(RimFor(MatchState.Other(bot.Team)));
                 var attackRim = Flat(RimFor(bot.Team));
                 bot.Contesting = false;
+                bot.CallingForBall = false;
 
                 if (m_Phase == Phase.TipOff || m_Phase == Phase.Final)
                 {
@@ -900,6 +1036,18 @@ namespace BasketArcade.Match
                 {
                     // Handled in UpdateInbound.
                 }
+                else if (bot == PassTarget && BallLoose)
+                {
+                    // A pass is coming: stop, face it and catch it.
+                    bot.Target = bot.Position;
+                    bot.LookAt = Flat(m_Ball.Body.position);
+                    if ((m_Ball.Body.position - bot.ChestPoint).magnitude < 0.9f)
+                    {
+                        m_PassTargetUntil = 0f;
+                        bot.TakeBall(m_Ball);
+                        OnCaught(bot.Stats);
+                    }
+                }
                 else if (chasers.Contains(bot))
                 {
                     bot.Target = ballPos;
@@ -914,6 +1062,9 @@ namespace BasketArcade.Match
                 {
                     bot.Target = SpacingSpot(bot, attackRim);
                     bot.LookAt = holder != null ? holder.Position : PlayerHolding ? PlayerPosition : ballPos;
+                    // Open teammates call for the ball while you hold it: hand up and "HERE!".
+                    bot.CallingForBall = bot.Team == Team.Home && PlayerHolding && m_Phase == Phase.Live &&
+                                         MatchPassing.IsOpen(NearestOpponentDistance(bot.Position, bot.Team));
                     if (BallLoose)
                         TryCatch(bot);
                 }
@@ -1018,6 +1169,15 @@ namespace BasketArcade.Match
             var shotClockLow = !m_State.ShotClockOff && m_State.ShotClock < 3.5f;
             var gameClockLow = m_State.GameClock < 3.5f;
             var range = 6.8f + bot.Skill * 1.5f;
+
+            // The player called for the ball: pass soon, unless it's a layup or a defender is in the lane.
+            if (bot.Team == Team.Home && m_Origin != null && m_Origin.Camera != null &&
+                MatchPassing.ShouldPassToCaller(PlayerCalling, distance, (PlayerPosition - bot.Position).magnitude, LaneOpen(bot.Position, PlayerPosition, bot.Team)))
+            {
+                m_PlayerCallUntil = 0f;
+                Pass(bot, m_Origin.Camera.transform.position + Vector3.down * 0.35f, m_PlayerStats);
+                return;
+            }
 
             if (distance < 1.7f || (held > 0.6f && distance < range && open > 1.4f) || shotClockLow || gameClockLow)
             {
