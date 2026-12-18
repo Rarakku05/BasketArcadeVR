@@ -10,7 +10,7 @@ using UnityEngine.TestTools;
 namespace BasketArcade.Tests.PlayMode
 {
     /// <summary>
-    /// Plays the real Quick Play scene as a 5 vs 5 for a while (sped up) with nobody in the headset: the bots must
+    /// Plays the real Quick Play scene as a 5 vs 5 (sped up) with nobody in the headset: the bots must
     /// play the game by themselves (move, shoot, rebound, change possession) without a single error from the match code.
     /// </summary>
     public sealed class MatchSmokeTests
@@ -61,8 +61,10 @@ namespace BasketArcade.Tests.PlayMode
             var possessions = new HashSet<Team?>();
             var maxTravel = 0f;
             var defending = 0;
+            // Nobody is in the headset, so a pass to you sits in your "hands" until the shot clock runs out: play until
+            // the bots have shot and the ball has changed hands, for at most 100 s of game time.
             var t = 0f;
-            while (t < 40f)
+            while (t < 100f && !(Attempts(director) > 0 && possessions.Contains(Team.Home) && possessions.Contains(Team.Away) && maxTravel > 5f && defending > 0))
             {
                 yield return null;
                 t += Time.deltaTime;
@@ -78,13 +80,18 @@ namespace BasketArcade.Tests.PlayMode
             CollectionAssert.IsEmpty(m_Errors, string.Join("\n\n", m_Errors));
             Assert.Greater(maxTravel, 5f, "the bots run the floor");
             Assert.Greater(defending, 0, "somebody got into a defensive stance");
-            var attempts = 0;
-            foreach (var p in director.State.Players)
-                attempts += p.fgAttempts;
-            Assert.Greater(attempts, 0, "the bots take shots");
+            Assert.Greater(Attempts(director), 0, "the bots take shots");
             Assert.IsTrue(possessions.Contains(Team.Home) && possessions.Contains(Team.Away), "the ball changes hands");
             foreach (var bot in director.Bots)
                 Assert.IsNotNull(bot.Poser, $"{bot.name} wears Ace's model and is animated");
+        }
+
+        static int Attempts(MatchDirector director)
+        {
+            var attempts = 0;
+            foreach (var p in director.State.Players)
+                attempts += p.fgAttempts;
+            return attempts;
         }
     }
 }

@@ -287,6 +287,7 @@ namespace BasketArcade.EditorTools
             SetField(launcherComponent, "m_Pool", pool);
             SetField(launcherComponent, "m_LaunchPoint", point);
 
+            BuzzerArenaSetup.ClearOverheadShadows();
             EditorSceneManager.SaveScene(scene, ScenePath);
             Check(File.Exists(ScenePath), "Quick Play scene saved");
 

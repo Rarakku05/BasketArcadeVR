@@ -143,6 +143,7 @@ namespace BasketArcade.EditorTools
 
             BuildLeaderboard(canvas, camera, audio, SwishSlicer.ClickClip() != null ? SwishSlicer.ClickClip() : GeneratedAssets.Sfx("SFX_UIClick"));
 
+            BuzzerArenaSetup.ClearOverheadShadows();
             EditorSceneManager.SaveScene(scene, ScenePath);
             Check(File.Exists(ScenePath), "Main menu scene saved");
 

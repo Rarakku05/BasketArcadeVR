@@ -423,7 +423,36 @@ namespace BasketArcade.EditorTools
             return bounds;
         }
 
-        /// <summary>Static for baking (nets stay dynamic), lightmap scale, and shadows only from what is near the court.</summary>
+        /// <summary>
+        /// Static for baking (nets stay dynamic), lightmap scale, and shadows only from the hoops and the courtside furniture.
+        /// Nothing overhead casts a shadow: the hanging scoreboard used to throw a big dark patch over centre court, and an
+        /// arena court is lit from everywhere. The ball, the bots and the hands keep their own shadows.
+        /// </summary>
+        public static bool CastsShadow(string rendererName) =>
+            (rendererName.StartsWith("Hoop_") || rendererName == "Courtside") && !rendererName.EndsWith("_Glass");
+
+        /// <summary>Everything this high up hangs over the court (scoreboard, its screens, shot clock faces).</summary>
+        public const float OverheadHeight = 3.5f;
+
+        /// <summary>
+        /// Last step of a scene build: nothing that hangs over the court casts a shadow, including the screens and panels
+        /// the builders add to the scoreboard. The ball, the bots and the hands are not in the scene yet and keep theirs.
+        /// </summary>
+        public static void ClearOverheadShadows()
+        {
+            var count = 0;
+            foreach (var renderer in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (renderer.bounds.min.y <= OverheadHeight || renderer.shadowCastingMode == ShadowCastingMode.Off)
+                    continue;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                count++;
+            }
+            if (count > 0)
+                Log($"{count} overhead renderers no longer shadow the court.");
+        }
+
+        /// <summary>Static flags, lightmap scale and shadow casting for every arena renderer.</summary>
         static void SetupRenderers(Transform arena)
         {
             foreach (var renderer in arena.GetComponentsInChildren<Renderer>(true))
@@ -433,8 +462,7 @@ namespace BasketArcade.EditorTools
                 var net = name.EndsWith("_Net");
                 GameObjectUtility.SetStaticEditorFlags(go, net ? 0 : StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic |
                     StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
-                var castsShadow = name.StartsWith("Hoop_") || name.StartsWith("Scoreboard_") || name == "Courtside";
-                renderer.shadowCastingMode = castsShadow && !name.EndsWith("_Glass") ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                renderer.shadowCastingMode = CastsShadow(name) ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 if (renderer is MeshRenderer meshRenderer)
                 {
                     // Far-away parts get fewer lightmap texels (big arena, Quest-friendly lightmap size).

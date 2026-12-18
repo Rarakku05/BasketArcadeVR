@@ -114,7 +114,31 @@ namespace BasketArcade.Tests.EditMode
             for (var i = 0; i < extras.arraySize; i++)
                 Assert.IsFalse(extras.GetArrayElementAtIndex(i).objectReferenceValue.name.StartsWith("Centre Score "));
         }
-    }
+
+        [Test]
+        public void QuickPlay_NothingOverheadShadowsTheCourt_ButTheBallStillCastsOne()
+        {
+            if (!BuzzerArenaSetup.Available)
+                Assert.Ignore("Buzzer Arena files are not in the project.");
+            Assert.IsFalse(BuzzerArenaSetup.CastsShadow("Scoreboard_Body"), "the hanging scoreboard");
+            Assert.IsFalse(BuzzerArenaSetup.CastsShadow("Roof_Truss"));
+            Assert.IsTrue(BuzzerArenaSetup.CastsShadow("Hoop_East_Base"));
+
+            EditorSceneManager.OpenScene(QuickPlaySceneBuilder.ScenePath, OpenSceneMode.Single);
+            var overhead = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(r => r.enabled && r.bounds.min.y > 4f && Mathf.Abs(r.bounds.center.x) < 12f && Mathf.Abs(r.bounds.center.z) < 16f)
+                .Where(r => r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off)
+                .Select(r => r.name).ToArray();
+            CollectionAssert.IsEmpty(overhead, "these throw shadows onto the court: " + string.Join(", ", overhead));
+
+            var sun = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).FirstOrDefault(l => l.type == LightType.Directional);
+            Assert.IsNotNull(sun);
+            Assert.AreNotEqual(LightShadows.None, sun.shadows, "the ball's shadow comes from the sun light");
+
+            var ball = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.BallPrefab);
+            var ballRenderers = ball.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled && !(r is ParticleSystemRenderer) && !(r is TrailRenderer)).ToArray();
+            Assert.IsTrue(ballRenderers.Any(r => r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off), "the ball casts a shadow");
+        }    }
 
     public class FinalCountdownTests
     {
