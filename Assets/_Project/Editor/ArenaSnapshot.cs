@@ -220,32 +220,139 @@ namespace BasketArcade.EditorTools
             return store;
         }
 
-        /// <summary>A 3v3 line-up of the bots, a close-up of one, and the results panel (match and challenge, EN and JA).</summary>
-        static void CaptureBotsAndResults(Vector3 start, Vector3 rim, List<Object> temporary)
+        /// <summary>
+        /// Ace's player models in a 3v3: a drive (dribble against a defender in a stance), a contested jump shot, a
+        /// teammate calling "HERE!", a dunk hanging on the rim, a close-up and a line-up of A/B/C in both colours.
+        /// The bots are posed by stepping their animation on a fake clock (nothing runs in an edit-mode capture).
+        /// </summary>
+        static void CaptureBots(Vector3 rim, List<Object> temporary)
         {
-            var botMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/M_Bot.mat");
+            var previousModels = Match.MatchBot.Models;
+            var previousClock = Match.MatchBot.Clock;
+            var fake = 100f;
             var root = new GameObject("Snapshot Bots");
             temporary.Add(root);
-            var home = new Color(0.95f, 0.45f, 0.1f);
-            var away = new Color(0.2f, 0.5f, 0.95f);
-            var spots = new[]
+            try
             {
-                (Match.Team.Home, new Vector3(-2.2f, 0f, 5.5f)), (Match.Team.Home, new Vector3(2.4f, 0f, 6.2f)), (Match.Team.Home, new Vector3(0.2f, 0f, 8.8f)),
-                (Match.Team.Away, new Vector3(-1.6f, 0f, 7.2f)), (Match.Team.Away, new Vector3(1.6f, 0f, 7.8f)), (Match.Team.Away, new Vector3(0.1f, 0f, 10.4f)),
-            };
-            for (var i = 0; i < spots.Length; i++)
-            {
-                var (team, at) = spots[i];
-                var stats = new Match.PlayerStats { name = $"#{i + 2}", team = team };
-                var bot = Match.MatchBot.Create(root.transform, team, i * 3 + 2, stats, team == Match.Team.Home ? home : away, botMaterial);
-                bot.transform.position = at;
-                bot.transform.rotation = Quaternion.LookRotation(team == Match.Team.Home ? Vector3.forward : Vector3.back);
-            }
-            Render(new Vector3(6.5f, 3.2f, 1.5f), new Vector3(0f, 1f, 7.5f), 60f, "20_bots_3v3.png", temporary);
-            Render(new Vector3(-0.6f, 1.6f, 3.1f), new Vector3(-2.2f, 1.1f, 5.5f), 45f, "21_bot_closeup.png", temporary);
-            Object.DestroyImmediate(root);
-            temporary.Remove(root);
+                Match.MatchBot.Models = BotModelSetup.Ensure();
+                Match.MatchBot.Clock = () => fake;
+                var botMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/M_Bot.mat");
+                var ballPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectPaths.BallPrefab);
+                var home = new Color(0.95f, 0.45f, 0.1f);
+                var away = new Color(0.15f, 0.4f, 0.95f);
+                var flatRim = new Vector3(rim.x, 0f, rim.z);
+                var toCentre = new Vector3(0f, 0f, -Mathf.Sign(rim.z == 0f ? 1f : rim.z));
+                var side = Vector3.Cross(Vector3.up, toCentre);
+                var bots = new List<Match.MatchBot>();
+                Match.MatchBot driver = null;
 
+                Match.MatchBot Make(Match.Team team, int number, Vector3 at, Vector3 look)
+                {
+                    var stats = new Match.PlayerStats { name = $"#{number}", team = team };
+                    var bot = Match.MatchBot.Create(root.transform, team, number, stats, team == Match.Team.Home ? home : away, botMaterial);
+                    bot.transform.position = at;
+                    bot.transform.rotation = Quaternion.LookRotation(Flat(look - at));
+                    bot.Target = at;
+                    bot.LookAt = look;
+                    bot.Skill = 0.6f;
+                    bots.Add(bot);
+                    return bot;
+                }
+                Basketball.Basketball Ball(Vector3 at)
+                {
+                    var ball = Object.Instantiate(ballPrefab, at, Quaternion.identity, root.transform).GetComponent<Basketball.Basketball>();
+                    ball.Body.isKinematic = true;
+                    return ball;
+                }
+                void Step(int frames)
+                {
+                    const float dt = 1f / 60f;
+                    for (var f = 0; f < frames; f++)
+                    {
+                        fake += dt;
+                        foreach (var bot in bots)
+                        {
+                            if (!bot.HasBall && bot.Defending)
+                                bot.LookAt = driver != null ? driver.Position : bot.LookAt;
+                            bot.Move(dt, Vector3.zero);
+                            if (bot.Poser != null)
+                                bot.Poser.Pose(dt);
+                        }
+                    }
+                }
+
+                // ---- 3v3 in the half court: drive, jump shot, a call for the ball ----
+                driver = Make(Match.Team.Home, 2, flatRim + toCentre * 7.2f + side * 2.6f, flatRim);
+                driver.TakeBall(Ball(driver.HandPoint));
+                driver.Target = flatRim + toCentre * 2f;
+                // The defender stays a step ahead of the drive, sliding back toward the rim.
+                var driveDir = (flatRim - driver.Position).normalized;
+                var onBall = Make(Match.Team.Away, 3, driver.Position + driveDir * 1.3f, driver.Position);
+                onBall.Defending = true;
+                onBall.Target = onBall.Position + driveDir * 3f;
+                var shooter = Make(Match.Team.Home, 5, flatRim + toCentre * 5.2f - side * 4.4f, flatRim);
+                shooter.TakeBall(Ball(shooter.HandPoint));
+                var contest = Make(Match.Team.Away, 7, flatRim + toCentre * 4.3f - side * 3.7f, shooter.Position);
+                var caller = Make(Match.Team.Home, 8, flatRim + toCentre * 1.2f + side * 6.6f, driver.Position);
+                caller.CallingForBall = true;
+                var helper = Make(Match.Team.Away, 11, flatRim + toCentre * 2.2f + side * 1.2f, driver.Position);
+                helper.Defending = true;
+                Step(24);
+                shooter.BeginShot(Match.MatchBot.BotAction.Shoot);
+                shooter.Jump(0.5f, 0.75f);
+                contest.Contesting = true;
+                contest.Jump(0.55f, 0.8f);
+                Step(20);
+                var court = flatRim + toCentre * 4f;
+                Render(court + toCentre * 7.5f + side * 3.5f + Vector3.up * 2.6f, court + Vector3.up * 1.1f, 60f, "30_bots_3v3.png", temporary);
+                Render(driver.transform.position + driver.transform.right * 2.3f + driver.transform.forward * 0.5f + Vector3.up * 1.4f, driver.transform.position + driver.transform.forward * 0.3f + Vector3.up * 1.0f, 50f, "31_bot_closeup.png", temporary);
+                Render(shooter.transform.position + toCentre * -1.2f - side * 3.2f + Vector3.up * 1.9f, (shooter.transform.position + contest.transform.position) * 0.5f + Vector3.up * 1.6f, 50f, "32_bot_jumpshot.png", temporary);
+                foreach (var bot in bots)
+                    Object.DestroyImmediate(bot.gameObject);
+                bots.Clear();
+
+                // ---- A dunk: hanging on the rim, the ball through the net ----
+                var dunker = Make(Match.Team.Away, 7, flatRim + toCentre * 0.5f, flatRim);
+                dunker.BeginAction(Match.MatchBot.BotAction.Dunk);
+                dunker.Hang(rim + toCentre * 0.24f, 30f);
+                Ball(rim + Vector3.down * 0.45f);
+                var watcher = Make(Match.Team.Home, 2, flatRim + toCentre * 2.6f + side * 1.4f, dunker.Position);
+                watcher.Defending = true;
+                Step(30);
+                Render(flatRim + toCentre * 4.2f - side * 2.6f + Vector3.up * 2.2f, rim + Vector3.down * 0.9f, 55f, "33_bot_dunk.png", temporary);
+                foreach (var bot in bots)
+                    Object.DestroyImmediate(bot.gameObject);
+                bots.Clear();
+
+                // ---- Line-up: A, B, C in HOME and AWAY colours, one celebrating ----
+                var line = flatRim + toCentre * 6f;
+                var camera = line + toCentre * 4.2f + Vector3.up * 1.3f;
+                var numbers = new[] { (Match.Team.Home, 2), (Match.Team.Home, 5), (Match.Team.Home, 8), (Match.Team.Away, 7), (Match.Team.Away, 11), (Match.Team.Away, 3) };
+                for (var i = 0; i < numbers.Length; i++)
+                {
+                    var at = line + side * ((i - 2.5f) * 0.95f);
+                    var bot = Make(numbers[i].Item1, numbers[i].Item2, at, camera);
+                    if (i == 2)
+                        bot.BeginAction(Match.MatchBot.BotAction.Celebrate);
+                }
+                Step(30);
+                Render(camera, line + Vector3.up * 1.05f, 58f, "34_bot_lineup.png", temporary);
+            }
+            finally
+            {
+                Match.MatchBot.Models = previousModels;
+                Match.MatchBot.Clock = previousClock;
+                Object.DestroyImmediate(root);
+                temporary.Remove(root);
+            }
+        }
+
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        /// <summary>The bots (posed, Ace's models) and the results panel (match and challenge, EN and JA).</summary>
+        static void CaptureBotsAndResults(Vector3 start, Vector3 rim, List<Object> temporary)
+        {
+            CaptureBots(rim, temporary);
             var panel = Object.FindFirstObjectByType<UI.ResultsPanel>();
             if (panel == null)
                 return;

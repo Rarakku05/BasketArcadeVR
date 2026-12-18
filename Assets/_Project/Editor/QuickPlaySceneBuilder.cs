@@ -218,7 +218,10 @@ namespace BasketArcade.EditorTools
             SetField(match, "m_BotMaterial", SolidMaterial("Assets/_Project/Art/Materials/M_Bot.mat", Color.white, 0.3f));
             SetField(match, "m_Buzzer", SwishSlicer.BuzzerClip() ?? GeneratedAssets.Sfx("SFX_Buzzer"));
             SetField(match, "m_StartHorn", SwishSlicer.StartHornClip());
-            SetField(match, "m_BotModel", BotModel()); // Ace's model when it is in Art/Characters/Bot
+            // Ace's player models (A/B/C, mixed across the teams); one model or capsules for older setups.
+            var botModels = BotModelSetup.Ensure();
+            SetArray(match, "m_BotModels", botModels.Cast<Object>().ToArray());
+            SetField(match, "m_BotModel", botModels.Length > 0 ? null : BotModel());
             // Results panel: pops up in front of you at the end of a match or a challenge.
             var results = new GameObject("Results Panel").AddComponent<BasketArcade.UI.ResultsPanel>();
             SetField(results, "m_Game", game);
@@ -358,10 +361,9 @@ namespace BasketArcade.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(VfxTexturePath);
         }
 
-        /// <summary>URP Particles/Unlit, transparent, additive (glow) or alpha-blended (confetti).</summary>
         public const string BotModelFolder = "Assets/_Project/Art/Characters/Bot";
 
-        /// <summary>Ace's player model for the bots: Player_Bot.prefab, else Player_Bot.fbx, else any model in the folder.</summary>
+        /// <summary>One model for every bot (older setup): Player_Bot.prefab, else Player_Bot.fbx, else any prefab in the folder.</summary>
         public static GameObject BotModel()
         {
             foreach (var path in new[] { BotModelFolder + "/Player_Bot.prefab", BotModelFolder + "/Player_Bot.fbx" })
@@ -372,7 +374,7 @@ namespace BasketArcade.EditorTools
             }
             if (!AssetDatabase.IsValidFolder(BotModelFolder))
                 return null;
-            foreach (var guid in AssetDatabase.FindAssets("t:GameObject", new[] { BotModelFolder }))
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { BotModelFolder }))
             {
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
                 if (model != null)
@@ -381,6 +383,7 @@ namespace BasketArcade.EditorTools
             return null;
         }
 
+        /// <summary>URP Particles/Unlit, transparent, additive (glow) or alpha-blended (confetti).</summary>
         internal static Material ParticleMaterial(string path, bool additive)
         {
             var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");

@@ -40,7 +40,9 @@ namespace BasketArcade.Match
         [SerializeField] AudioClip m_Buzzer;
         [Tooltip("Ace's start horn, at the tip-off toss (the whistle when empty).")]
         [SerializeField] AudioClip m_StartHorn;
-        [Tooltip("Ace's player model for the bots (Art/Characters/Bot/Player_Bot); capsules when empty.")]
+        [Tooltip("Ace's player models for the bots (Art/Characters/Bot/Player_Bot_A/B/C), mixed across the teams.")]
+        [SerializeField] GameObject[] m_BotModels;
+        [Tooltip("One model for every bot (older setup); capsules when this and the list are empty.")]
         [SerializeField] GameObject m_BotModel;
         [SerializeField] DunkDetector m_Dunk;
         [Tooltip("Your shout when you call for the ball (X with empty hands). Silent when empty: a placeholder slot.")]
@@ -82,7 +84,6 @@ namespace BasketArcade.Match
         float m_FreeThrowReleased;
         float m_BotDecisionAt;
         float m_FinalAt;
-        int m_SpacingSeed;
 
         public MatchState State => m_State;
         public bool IsMatch => m_Phase != Phase.Off;
@@ -169,6 +170,7 @@ namespace BasketArcade.Match
             m_AwayHoop.Scored += OnAwayHoopScored;
 
             MatchBot.Model = m_BotModel;
+            MatchBot.Models = m_BotModels;
             m_PlayerStats = m_State.AddPlayer(Loc.Get("match.you"), Team.Home, true);
             var botsRoot = new GameObject("Bots").transform;
             botsRoot.SetParent(transform, false);
@@ -181,7 +183,8 @@ namespace BasketArcade.Match
                 var bot = MatchBot.Create(botsRoot, team, number, stats, team == Team.Home ? HomeColour : AwayColour, m_BotMaterial);
                 bot.Speed = Mathf.Lerp(3.0f, 4.6f, d) + Random.Range(-0.2f, 0.2f);
                 // Your teammates are a little better than the bots you play against on Easy, equal on Hard.
-                bot.Skill = Mathf.Clamp01(Mathf.Lerp(0.38f, 0.62f, d) + (team == Team.Home ? Mathf.Lerp(0.08f, 0f, d) : 0f));
+                bot.Skill = Mathf.Clamp01(Mathf.Lerp(0.38f, 0.62f, d) + (team == Team.Home ? Mathf.Lerp(0.08f, 0f, d) : 0f) + Random.Range(-0.08f, 0.08f));
+                bot.BallSide = Random.value < 0.15f ? -1 : 1; // a lefty now and then
                 m_Bots.Add(bot);
                 (team == Team.Home ? m_Home : m_Away).Add(bot);
             }
@@ -591,8 +594,10 @@ namespace BasketArcade.Match
                            Time.time - m_PassTime < 8f ? m_PassFrom : null;
             var buzzer = m_Phase == Phase.Final;
             m_State.Basket(team, points, scorer, assister);
-            if (scorer != null && IsDunk(ball))
+            var dunk = IsDunk(ball) || IsBotDunk(scorer);
+            if (scorer != null && dunk)
                 scorer.dunks++;
+            Celebrate(team, scorer);
 
             var home = team == Team.Home;
             var flash = buzzer ? Loc.Get("msg.buzzerBeater") : points == 3 ? Loc.Get("jumbo.threePointer") : $"+{points}";
@@ -601,7 +606,7 @@ namespace BasketArcade.Match
             {
                 // The crowd cheers every basket, whichever team scores: bigger for threes, dunks and buzzer beaters.
                 m_Presentation.Show($"{(home ? Loc.Get("match.home") : Loc.Get("match.away"))} {flash}", colour, 1.6f,
-                    CrowdRoar(points, buzzer, IsDunk(ball)), points == 3 || buzzer ? 200 : 0);
+                    CrowdRoar(points, buzzer, dunk), points == 3 || buzzer ? 200 : 0);
             }
             var who = scorer != null ? scorer.name : "";
             m_Game?.Announce($"{who} +{points}" + (assister != null ? $"\n<size=70%>{Loc.Format("match.assistBy", assister.name)}</size>" : ""), colour, 1.6f);
@@ -613,6 +618,17 @@ namespace BasketArcade.Match
             }
             if (!buzzer)
                 StartInbound(MatchState.Other(team), BaselineSpot(MatchState.Other(team)), 1.2f);
+        }
+
+        /// <summary>The scorer celebrates, the whole team grins.</summary>
+        void Celebrate(Team team, PlayerStats scorer)
+        {
+            foreach (var bot in team == Team.Home ? m_Home : m_Away)
+            {
+                bot.GrinUntil = Time.time + 2.5f;
+                if (bot.Stats == scorer && !bot.HangPoint.HasValue)
+                    bot.BeginAction(MatchBot.BotAction.Celebrate);
+            }
         }
 
         /// <summary>How loud the crowd cheers a basket (any team): 0.7 for a two, 1 for a three, a dunk or a buzzer beater.</summary>
@@ -697,7 +713,7 @@ namespace BasketArcade.Match
                         m_LastReleaseBy = bot.Stats;
                         if (m_State.FreeThrowsLeft == 1)
                             m_ShotLive = true;
-                        BotShoot(bot, Mathf.Lerp(0.55f, 0.85f, bot.Skill), false);
+                        StartShot(bot, BotBrain.Finish.JumpShot, Mathf.Lerp(0.55f, 0.85f, bot.Skill), false, true);
                     }
                 }
                 else if (wait > 1.2f && !PlayerHolding && Holder == null && m_Ball.Body.isKinematic)
@@ -921,9 +937,9 @@ namespace BasketArcade.Match
             return best;
         }
 
-        (Vector3 position, PlayerStats stats)? BestReceiver(MatchBot passer, bool inbound)
+        (Vector3 position, PlayerStats stats, float open)? BestReceiver(MatchBot passer, bool inbound)
         {
-            (Vector3, PlayerStats)? best = null;
+            (Vector3, PlayerStats, float)? best = null;
             var bestScore = float.MinValue;
             var rim = Flat(RimFor(passer.Team));
             foreach (var m in Members(passer.Team))
@@ -934,14 +950,18 @@ namespace BasketArcade.Match
                 var distance = (m.position - passer.Position).magnitude;
                 if (distance < 2f || distance > 13f)
                     continue;
-                var score = open * 1.5f - (m.position - rim).magnitude * 0.3f + (m.bot == null ? 1.5f : 0f) + Random.Range(0f, 1f);
+                // No passes through a defender.
+                if (!inbound && !LaneOpen(passer.Position, m.position, passer.Team))
+                    continue;
+                var cutting = m.bot != null && Time.time < m.bot.CutUntil;
+                var score = open * 1.5f - (m.position - rim).magnitude * 0.3f + (m.bot == null ? 1.5f : 0f) + (cutting ? 1.8f : 0f) + Random.Range(0f, 1f);
                 if (inbound)
                     score -= Mathf.Abs(distance - 5f) * 0.3f;
                 if (score > bestScore)
                 {
                     bestScore = score;
                     var target = m.bot != null ? m.bot.ChestPoint : (m_Origin != null ? m_Origin.Camera.transform.position + Vector3.down * 0.35f : m.position);
-                    best = (target, m.stats);
+                    best = (target, m.stats, open);
                 }
             }
             return best;
@@ -949,18 +969,108 @@ namespace BasketArcade.Match
 
         void Pass(MatchBot passer, Vector3 target, PlayerStats to)
         {
-            var from = passer.HandPoint + Vector3.up * 0.25f;
+            var from = passer.HandPoint + passer.transform.forward * 0.1f + Vector3.up * 0.25f;
             var distance = Vector3.Distance(from, target);
             var time = Mathf.Clamp(distance / 10f + 0.12f, 0.3f, 1.2f);
             var velocity = (target - from) / time - 0.5f * Physics.gravity * time;
             m_PassFrom = passer.Stats;
             m_PassTime = Time.time;
+            passer.BeginAction(MatchBot.BotAction.Pass);
             BotLaunch(passer, velocity, false);
             if (to == m_PlayerStats)
+            {
                 m_PassToPlayerUntil = Time.time + time + 0.6f;
+            }
+            else
+            {
+                // The receiver stops, shows hands and catches it.
+                m_PassTarget = FindBot(to);
+                m_PassTargetUntil = Time.time + time + 0.6f;
+            }
         }
 
         float m_PassToPlayerUntil;
+
+        // ---------- Shots, layups and dunks ----------
+
+        MatchBot m_ShotBot;
+        float m_ShotAt;
+        float m_ShotChance;
+        bool m_ShotContested;
+        BotBrain.Finish m_ShotFinish;
+        PlayerStats m_BotDunkBy;
+        float m_BotDunkTime;
+
+        /// <summary>A bot gathers and goes up: the ball rises to the set point and leaves the hand near the top of the jump.</summary>
+        void StartShot(MatchBot bot, BotBrain.Finish finish, float makeChance, bool contested, bool freeThrow = false)
+        {
+            m_ShotBot = bot;
+            m_ShotFinish = finish;
+            m_ShotChance = makeChance;
+            m_ShotContested = contested;
+            var rim = Flat(RimFor(bot.Team));
+            var toRim = rim - bot.Position;
+            switch (finish)
+            {
+                case BotBrain.Finish.Dunk:
+                    bot.BeginShot(MatchBot.BotAction.Dunk);
+                    bot.Jump(0.85f, 0.85f);
+                    bot.Target = rim - toRim.normalized * 0.45f;
+                    bot.SpeedScale = 1.1f;
+                    m_ShotAt = Time.time + 0.36f;
+                    break;
+                case BotBrain.Finish.Layup:
+                    bot.BeginShot(MatchBot.BotAction.Layup);
+                    bot.Jump(0.65f, 0.75f);
+                    bot.Target = rim - toRim.normalized * 0.7f;
+                    m_ShotAt = Time.time + 0.33f;
+                    break;
+                default:
+                    bot.BeginShot(MatchBot.BotAction.Shoot);
+                    if (freeThrow)
+                        bot.Jump(0.1f, 0.5f);
+                    else
+                        bot.Jump(0.5f, 0.75f);
+                    m_ShotAt = Time.time + (freeThrow ? 0.45f : 0.36f);
+                    break;
+            }
+        }
+
+        void ReleaseShot()
+        {
+            var bot = m_ShotBot;
+            m_ShotBot = null;
+            if (bot == null || !bot.HasBall)
+                return;
+            if (m_ShotFinish != BotBrain.Finish.Dunk)
+            {
+                BotShoot(bot, m_ShotChance, m_ShotContested);
+                return;
+            }
+            // A dunk: the ball goes down through the ring from just above it, and the bot hangs on the rim.
+            var hoop = HoopFor(bot.Team);
+            var centre = hoop.CentrePoint(0f);
+            var fromBot = Flat(bot.Position - centre);
+            fromBot = fromBot.sqrMagnitude > 1e-4f ? fromBot.normalized : Vector3.back;
+            var made = Random.value < m_ShotChance;
+            // A missed dunk is stuffed off the front of the rim.
+            var from = centre + Vector3.up * 0.3f + (made ? Vector3.zero : fromBot * 0.24f);
+            var velocity = made ? Vector3.down * 3.5f : Vector3.down * 2.5f + fromBot * 1.5f;
+            m_BotDunkBy = bot.Stats;
+            m_BotDunkTime = Time.time;
+            m_BotLaunching = true;
+            try
+            {
+                m_LastReleaseBy = bot.Stats;
+                m_LastReleaseWasShot = true;
+                bot.Launch(velocity, Vector3.zero, from);
+            }
+            finally
+            {
+                m_BotLaunching = false;
+            }
+            bot.Hang(centre + fromBot * 0.24f, 0.55f);
+        }
 
         void BotShoot(MatchBot bot, float makeChance, bool contested)
         {
@@ -976,20 +1086,77 @@ namespace BasketArcade.Match
                 velocity *= 1f + error;
                 velocity = Quaternion.AngleAxis(Random.Range(-2.5f, 2.5f), Vector3.up) * velocity;
             }
-            bot.Jump();
             BotLaunch(bot, velocity, true);
+        }
+
+        /// <summary>True when the basket just scored was a bot's dunk.</summary>
+        bool IsBotDunk(PlayerStats scorer) => scorer != null && scorer == m_BotDunkBy && Time.time - m_BotDunkTime < 1.5f;
+
+        // ---------- Bots ----------
+
+        Team? m_LastOffence;
+        float m_BreakUntil;
+        float m_NextScreenAt;
+
+        /// <summary>The flat direction from a rim toward half court.</summary>
+        static Vector3 ToCentre(Vector3 rim) => new Vector3(0f, 0f, -Mathf.Sign(rim.z == 0f ? 1f : rim.z));
+
+        Vector3 ClampToCourt(Vector3 spot)
+        {
+            spot.x = Mathf.Clamp(spot.x, -m_CourtHalf.x + 0.5f, m_CourtHalf.x - 0.5f);
+            spot.z = Mathf.Clamp(spot.z, -m_CourtHalf.y + 0.5f, m_CourtHalf.y - 0.5f);
+            return spot;
+        }
+
+        /// <summary>The defender (bot) guarding <paramref name="stats"/>, or null.</summary>
+        MatchBot DefenderOf(PlayerStats stats)
+        {
+            if (stats == null)
+                return null;
+            foreach (var bot in stats.team == Team.Home ? m_Away : m_Home)
+            {
+                if (Assignment(bot).stats == stats)
+                    return bot;
+            }
+            return null;
         }
 
         void UpdateBots(float dt)
         {
+            var now = Time.time;
             var offence = m_State.Possession;
             var holder = Holder;
             var loose = BallLoose && m_Phase == Phase.Live;
             var ballPos = m_Ball != null ? Flat(m_Ball.Body.position) : Vector3.zero;
-            var chasers = new HashSet<MatchBot>();
-            if (loose && Time.time - m_ReleaseTime > 0.2f)
+            var ballY = m_Ball != null ? m_Ball.Body.position.y : 0f;
+            var ballVy = m_Ball != null && !m_Ball.Body.isKinematic ? m_Ball.Body.linearVelocity.y : 0f;
+            var d = Difficulty01;
+
+            // A gathered shot leaves the hand at the top of the jump.
+            if (m_ShotBot != null && !m_ShotBot.HasBall)
+                m_ShotBot = null;
+            if (m_ShotBot != null && now >= m_ShotAt)
+                ReleaseShot();
+
+            // A change of possession in live play (rebound, steal) starts a fast break.
+            if (offence != m_LastOffence)
             {
-                // The nearest bot of each team goes for a loose ball (rebounds, deflections, tip-off).
+                if (m_Phase == Phase.Live && m_LastOffence.HasValue && offence.HasValue)
+                    m_BreakUntil = now + 3.2f;
+                m_LastOffence = offence;
+                m_NextScreenAt = now + Random.Range(3f, 6f);
+            }
+            var fastBreak = now < m_BreakUntil && m_Phase == Phase.Live;
+
+            // The handler: a bot or you.
+            var handlerPos = holder != null ? holder.Position : PlayerHolding ? PlayerPosition : (Vector3?)null;
+            var handlerStats = holder != null ? holder.Stats : PlayerHolding ? m_PlayerStats : null;
+
+            // Loose ball: the nearest bot of each team goes for it, once a shot is coming down.
+            var shotInAir = loose && m_ShotLive && now - m_ReleaseTime < 3f;
+            var chasers = new HashSet<MatchBot>();
+            if (loose && now - m_ReleaseTime > 0.2f && (!shotInAir || BotBrain.GoForRebound(ballY, ballVy, 0f)))
+            {
                 var homeChaser = Nearest(m_Home, ballPos);
                 var awayChaser = Nearest(m_Away, ballPos);
                 if (homeChaser != null && (PlayerPosition - ballPos).magnitude > (homeChaser.Position - ballPos).magnitude - 0.5f)
@@ -998,13 +1165,72 @@ namespace BasketArcade.Match
                     chasers.Add(awayChaser);
             }
 
-            if (m_Phase == Phase.Live && Time.time > m_BotDecisionAt)
+            if (m_Phase == Phase.Live && now > m_BotDecisionAt)
             {
-                m_BotDecisionAt = Time.time + Random.Range(0.35f, 0.6f);
+                m_BotDecisionAt = now + BotBrain.DecisionInterval(d) * Random.Range(0.8f, 1.25f);
                 if (holder != null)
                     DecideWithBall(holder);
-                if (Random.value < 0.15f)
-                    m_SpacingSeed++;
+                DecideOffBall(offence, now);
+            }
+
+            // Pick and roll: now and then the nearest teammate comes to screen for the handler (you included).
+            if (m_Phase == Phase.Live && offence.HasValue && handlerStats != null && handlerStats.team == offence && !fastBreak && now > m_NextScreenAt)
+            {
+                m_NextScreenAt = now + Random.Range(6f, 10f);
+                MatchBot screener = null;
+                var best = float.MaxValue;
+                foreach (var mate in offence == Team.Home ? m_Home : m_Away)
+                {
+                    if (mate == holder || now < mate.CutUntil)
+                        continue;
+                    var dist = (mate.Position - handlerPos.Value).magnitude;
+                    if (dist < best && dist < 9f)
+                    {
+                        best = dist;
+                        screener = mate;
+                    }
+                }
+                if (screener != null)
+                    screener.ScreenUntil = now + 3f;
+            }
+
+            // Help defence: when a driver beats the man near the rim, the closest other defender steps in.
+            MatchBot helper = null;
+            var helpSpot = Vector3.zero;
+            if (m_Phase == Phase.Live && handlerPos.HasValue && handlerStats != null && !m_ShotLive)
+            {
+                var defendedRim = Flat(RimFor(handlerStats.team));
+                var driverToRim = (handlerPos.Value - defendedRim).magnitude;
+                var own = DefenderOf(handlerStats);
+                var ownGap = own != null ? (own.Position - handlerPos.Value).magnitude : 99f;
+                helpSpot = BotBrain.HelpSpot(handlerPos.Value, defendedRim);
+                var bestHelp = float.MaxValue;
+                foreach (var candidate in handlerStats.team == Team.Home ? m_Away : m_Home)
+                {
+                    if (candidate == own)
+                        continue;
+                    var toDriver = (candidate.Position - handlerPos.Value).magnitude;
+                    if (BotBrain.ShouldHelp(driverToRim, ownGap, toDriver) && toDriver < bestHelp)
+                    {
+                        bestHelp = toDriver;
+                        helper = candidate;
+                    }
+                }
+            }
+
+            // Spots for the off-ball attackers: the five spots around the arc, leaving the handler's spot free.
+            var spots = new Dictionary<MatchBot, Vector3>();
+            if (offence.HasValue)
+            {
+                var team = offence == Team.Home ? m_Home : m_Away;
+                var offBall = new List<MatchBot>();
+                foreach (var bot in team)
+                    if (bot != holder)
+                        offBall.Add(bot);
+                var attackRim = Flat(RimFor(offence.Value));
+                var slots = BotBrain.AssignSlots(offBall.Count, handlerPos ?? ballPos, attackRim, ToCentre(attackRim));
+                for (var i = 0; i < offBall.Count; i++)
+                    spots[offBall[i]] = ClampToCourt(BotBrain.Spot(slots[i], attackRim, ToCentre(attackRim)));
             }
 
             for (var i = 0; i < m_Bots.Count; i++)
@@ -1015,6 +1241,12 @@ namespace BasketArcade.Match
                 var attackRim = Flat(RimFor(bot.Team));
                 bot.Contesting = false;
                 bot.CallingForBall = false;
+                bot.Defending = false;
+                bot.BoxingOut = false;
+                bot.CatchReady = false;
+                bot.Reaction = 0f;
+                if (!bot.Shooting)
+                    bot.SpeedScale = 1f;
 
                 if (m_Phase == Phase.TipOff || m_Phase == Phase.Final)
                 {
@@ -1030,6 +1262,7 @@ namespace BasketArcade.Match
                         var depth = 1.2f + (i / 2) * 1.1f;
                         bot.Target = rim + new Vector3(side, 0f, -Mathf.Sign(rim.z) * depth);
                         bot.LookAt = rim;
+                        bot.BoxingOut = m_FreeThrowInAir;
                     }
                 }
                 else if (m_Phase == Phase.Inbound && bot == m_Inbounder)
@@ -1038,9 +1271,10 @@ namespace BasketArcade.Match
                 }
                 else if (bot == PassTarget && BallLoose)
                 {
-                    // A pass is coming: stop, face it and catch it.
+                    // A pass is coming: stop, face it, hands up and catch it.
                     bot.Target = bot.Position;
                     bot.LookAt = Flat(m_Ball.Body.position);
+                    bot.CatchReady = true;
                     if ((m_Ball.Body.position - bot.ChestPoint).magnitude < 0.9f)
                     {
                         m_PassTargetUntil = 0f;
@@ -1052,36 +1286,33 @@ namespace BasketArcade.Match
                 {
                     bot.Target = ballPos;
                     bot.LookAt = ballPos;
+                    bot.SpeedScale = 1.15f;
+                    if (ballY > 2.2f && (bot.Position - ballPos).magnitude < 1.2f && !bot.Airborne)
+                        bot.Jump(0.55f, 0.6f); // go up for the rebound
                     TryCatch(bot);
                 }
                 else if (bot.HasBall)
                 {
                     bot.LookAt = attackRim;
+                    if (!bot.Shooting)
+                        bot.SpeedScale = fastBreak ? 1.1f : 0.92f;
                 }
                 else if (attacking)
                 {
-                    bot.Target = SpacingSpot(bot, attackRim);
-                    bot.LookAt = holder != null ? holder.Position : PlayerHolding ? PlayerPosition : ballPos;
-                    // Open teammates call for the ball while you hold it: hand up and "HERE!".
-                    bot.CallingForBall = bot.Team == Team.Home && PlayerHolding && m_Phase == Phase.Live &&
-                                         MatchPassing.IsOpen(NearestOpponentDistance(bot.Position, bot.Team));
+                    OffBall(bot, attackRim, ownRim, spots, handlerPos, handlerStats, holder, shotInAir, fastBreak, ballPos, now);
                     if (BallLoose)
                         TryCatch(bot);
                 }
                 else
                 {
-                    // Defence: between your man and the hoop you defend.
-                    var man = Assignment(bot);
-                    var manHasBall = man.bot != null ? man.bot.HasBall : man.stats == m_PlayerStats && PlayerHolding;
-                    var gap = manHasBall ? 0.85f : 1.7f;
-                    var toRim = (ownRim - man.position);
-                    bot.Target = man.position + (toRim.sqrMagnitude > 0.01f ? toRim.normalized : Vector3.zero) * gap;
-                    bot.LookAt = man.position;
-                    bot.Contesting = manHasBall && (bot.Position - man.position).magnitude < 1.4f;
+                    Defend(bot, ownRim, bot == helper, helpSpot, handlerPos, shotInAir, ballPos, d);
                     if (BallLoose)
                         TryCatch(bot);
                 }
 
+                // Far from where it has to be: sprint.
+                if (!bot.HasBall && (bot.Target - bot.Position).magnitude > 6f)
+                    bot.SpeedScale = Mathf.Max(bot.SpeedScale, 1.2f);
                 bot.Move(dt, Separation(bot));
             }
 
@@ -1097,31 +1328,129 @@ namespace BasketArcade.Match
             }
         }
 
+        /// <summary>Off the ball on offence: fill a spot, cut, screen and roll, run the break, crash the glass.</summary>
+        void OffBall(MatchBot bot, Vector3 attackRim, Vector3 ownRim, Dictionary<MatchBot, Vector3> spots, Vector3? handlerPos,
+            PlayerStats handlerStats, MatchBot holder, bool shotInAir, bool fastBreak, Vector3 ballPos, float now)
+        {
+            var toCentre = ToCentre(attackRim);
+            var team = bot.Team == Team.Home ? m_Home : m_Away;
+            var index = team.IndexOf(bot);
+            bot.LookAt = handlerPos ?? ballPos;
+
+            if (shotInAir)
+            {
+                // The two nearest the rim crash the boards, the others get back.
+                bot.Target = index % 2 == 0 ? BotBrain.CutSpot(bot.Position, attackRim, toCentre) : ClampToCourt(ownRim + (attackRim - ownRim) * 0.55f);
+                bot.LookAt = ballPos;
+                return;
+            }
+            if (fastBreak)
+            {
+                bot.Target = ClampToCourt(BotBrain.FastBreakSpot(index, attackRim, toCentre));
+                bot.SpeedScale = 1.25f;
+                return;
+            }
+            if (now < bot.ScreenUntil && handlerPos.HasValue)
+            {
+                var screenTime = bot.ScreenUntil - now;
+                if (screenTime > 1.3f)
+                {
+                    // Set the screen beside the handler's defender and hold it.
+                    var defender = DefenderOf(handlerStats);
+                    var defenderPos = defender != null ? defender.Position : handlerPos.Value + (attackRim - handlerPos.Value).normalized;
+                    bot.Target = ClampToCourt(BotBrain.ScreenSpot(handlerPos.Value, defenderPos, attackRim));
+                    bot.LookAt = defenderPos;
+                    bot.BoxingOut = (bot.Position - bot.Target).magnitude < 0.4f; // wide, solid stance
+                }
+                else
+                {
+                    // Roll to the rim.
+                    bot.Target = BotBrain.CutSpot(bot.Position, attackRim, toCentre);
+                    bot.CutUntil = bot.ScreenUntil;
+                    bot.SpeedScale = 1.15f;
+                }
+                return;
+            }
+            if (now < bot.CutUntil)
+            {
+                bot.Target = BotBrain.CutSpot(bot.Position, attackRim, toCentre);
+                bot.SpeedScale = 1.25f;
+                if (bot.Team == Team.Home && PlayerHolding)
+                    bot.CallingForBall = MatchPassing.IsOpen(NearestOpponentDistance(bot.Position, bot.Team));
+                return;
+            }
+            var spot = spots.TryGetValue(bot, out var s) ? s : bot.Position;
+            if ((bot.Target - spot).sqrMagnitude > 0.5f)
+                bot.SpotSince = now;
+            bot.Target = spot;
+            // Open teammates call for the ball while you hold it: hand up and "HERE!".
+            bot.CallingForBall = bot.Team == Team.Home && PlayerHolding && m_Phase == Phase.Live &&
+                                 MatchPassing.IsOpen(NearestOpponentDistance(bot.Position, bot.Team));
+        }
+
+        /// <summary>Cuts are decided on the decision tick (not every frame), so they come now and then.</summary>
+        void DecideOffBall(Team? offence, float now)
+        {
+            if (!offence.HasValue || now < m_BreakUntil)
+                return;
+            foreach (var bot in offence == Team.Home ? m_Home : m_Away)
+            {
+                if (bot.HasBall || now < bot.CutUntil || now < bot.ScreenUntil)
+                    continue;
+                if ((bot.Position - bot.Target).magnitude > 1f)
+                    continue;
+                var defender = DefenderOf(bot.Stats);
+                var gap = defender != null ? (defender.Position - bot.Position).magnitude : 99f;
+                if (BotBrain.ShouldCut(gap, now - bot.SpotSince, Random.value))
+                {
+                    bot.CutUntil = now + 1.7f;
+                    bot.SpotSince = now + 1.7f;
+                }
+            }
+        }
+
+        /// <summary>On defence: guard your man (tight on the ball, sagging off it), help, close out, contest, box out.</summary>
+        void Defend(MatchBot bot, Vector3 ownRim, bool helping, Vector3 helpSpot, Vector3? handlerPos, bool shotInAir, Vector3 ballPos, float difficulty)
+        {
+            var man = Assignment(bot);
+            var manHasBall = man.bot != null ? man.bot.HasBall : man.stats == m_PlayerStats && PlayerHolding;
+            var gap = (bot.Position - man.position).magnitude;
+            bot.Reaction = BotBrain.ReactionTime(difficulty, bot.Skill);
+
+            if (shotInAir)
+            {
+                bot.Target = BotBrain.BoxOutSpot(man.position, ownRim);
+                bot.LookAt = man.position;
+                bot.BoxingOut = gap < 2f;
+                bot.Reaction = 0f;
+                return;
+            }
+            if (helping)
+            {
+                bot.Target = helpSpot;
+                bot.LookAt = handlerPos ?? ballPos;
+                bot.Defending = true;
+                bot.SpeedScale = 1.2f;
+                return;
+            }
+            var ball = handlerPos ?? ballPos;
+            bot.Target = BotBrain.GuardSpot(man.position, ownRim, ball, manHasBall);
+            bot.LookAt = manHasBall ? man.position : Vector3.Lerp(man.position, ball, 0.4f);
+            bot.Defending = gap < 3.5f;
+            if (manHasBall)
+                bot.SpeedScale = BotBrain.CloseOutSpeed(gap, bot.Speed) / Mathf.Max(0.1f, bot.Speed);
+            // Hands up on a shot: a bot gathering, or you lifting the ball over your head.
+            var shooting = man.bot != null ? man.bot.Shooting : manHasBall && m_Origin != null && m_Origin.Camera != null &&
+                           m_Ball.Body.position.y > m_Origin.Camera.transform.position.y - 0.15f;
+            bot.Contesting = manHasBall && gap < 1.6f && shooting;
+        }
+
         (Vector3 position, PlayerStats stats, MatchBot bot) Assignment(MatchBot defender)
         {
             var defenders = defender.Team == Team.Home ? m_Home : m_Away;
             var index = defenders.IndexOf(defender);
             var opponents = new List<(Vector3, PlayerStats, MatchBot)>(Members(MatchState.Other(defender.Team)));
-            // HOME bots skip nobody; AWAY bots guard the player first.
-            if (defender.Team == Team.Home)
-                index += 0;
             return opponents[Mathf.Clamp(index, 0, opponents.Count - 1)];
-        }
-
-        Vector3 SpacingSpot(MatchBot bot, Vector3 attackRim)
-        {
-            var team = bot.Team == Team.Home ? m_Home : m_Away;
-            var index = team.IndexOf(bot) + (bot.Team == Team.Home ? 1 : 0);
-            var count = team.Count + (bot.Team == Team.Home ? 1 : 0);
-            var spread = count <= 1 ? 0f : (index / (float)(count - 1) - 0.5f) * 150f;
-            var jitter = Mathf.Sin((m_SpacingSeed + index * 7) * 1.3f) * 15f;
-            var toCentre = new Vector3(0f, 0f, -Mathf.Sign(attackRim.z));
-            var direction = Quaternion.AngleAxis(spread + jitter, Vector3.up) * toCentre;
-            var radius = 5.8f + Mathf.Sin((m_SpacingSeed + index) * 2.1f) * 0.9f;
-            var spot = attackRim + direction * radius;
-            spot.x = Mathf.Clamp(spot.x, -m_CourtHalf.x + 0.5f, m_CourtHalf.x - 0.5f);
-            spot.z = Mathf.Clamp(spot.z, -m_CourtHalf.y + 0.5f, m_CourtHalf.y - 0.5f);
-            return spot;
         }
 
         Vector3 Separation(MatchBot bot)
@@ -1152,7 +1481,9 @@ namespace BasketArcade.Match
                 return;
             var p = m_Ball.Body.position;
             var reach = (bot.Position - Flat(p)).magnitude;
-            if (reach < 0.7f && p.y < 2.5f && p.y > 0.05f)
+            // Reach goes up with the jump.
+            var top = 2.5f + (bot.Airborne ? bot.transform.position.y : 0f);
+            if (reach < 0.7f && p.y < top && p.y > 0.05f)
             {
                 bot.TakeBall(m_Ball);
                 OnCaught(bot.Stats);
@@ -1161,14 +1492,26 @@ namespace BasketArcade.Match
 
         void DecideWithBall(MatchBot bot)
         {
+            if (bot.Shooting)
+                return;
             var rim = Flat(RimFor(bot.Team));
             var toRim = rim - bot.Position;
             var distance = toRim.magnitude;
             var open = NearestOpponentDistance(bot.Position, bot.Team);
             var held = Time.time - bot.HeldSince;
-            var shotClockLow = !m_State.ShotClockOff && m_State.ShotClock < 3.5f;
-            var gameClockLow = m_State.GameClock < 3.5f;
-            var range = 6.8f + bot.Skill * 1.5f;
+            var clockLow = (!m_State.ShotClockOff && m_State.ShotClock < 3.5f) || m_State.GameClock < 3.5f;
+            var fastBreak = Time.time < m_BreakUntil;
+
+            // Protect the ball: dribble with the hand away from the nearest defender (a crossover when they switch sides).
+            var nearest = Vector3.zero;
+            var nearestDistance = float.MaxValue;
+            foreach (var m in Members(MatchState.Other(bot.Team)))
+            {
+                var dist = (m.position - bot.Position).magnitude;
+                if (dist < nearestDistance) { nearestDistance = dist; nearest = m.position; }
+            }
+            if (nearestDistance < 3f)
+                bot.BallSide = BotBrain.BallSide(bot.transform.right, nearest - bot.Position, bot.BallSide);
 
             // The player called for the ball: pass soon, unless it's a layup or a defender is in the lane.
             if (bot.Team == Team.Home && m_Origin != null && m_Origin.Camera != null &&
@@ -1179,25 +1522,47 @@ namespace BasketArcade.Match
                 return;
             }
 
-            if (distance < 1.7f || (held > 0.6f && distance < range && open > 1.4f) || shotClockLow || gameClockLow)
+            if (BotBrain.ShouldShoot(distance, open, bot.Skill, held, clockLow))
             {
-                // Layups go in more often; long shots and contested shots less.
-                var chance = Mathf.Clamp01(bot.Skill + (distance < 1.7f ? 0.25f : 0f) - Mathf.Max(0f, distance - 4f) * 0.05f);
-                BotShoot(bot, chance, open < 1.2f);
+                var finish = BotBrain.ChooseFinish(distance, bot.Skill, fastBreak, Random.value);
+                StartShot(bot, finish, BotBrain.ShotChance(bot.Skill, distance, open, finish), open < BotBrain.ContestDistance);
                 return;
             }
-            if (held > 0.5f && Random.value < 0.35f)
+
+            var receiver = BestReceiver(bot, false);
+            var driving = Vector3.Dot(bot.Velocity, toRim.normalized) > 1.5f;
+            // Drive and kick: the help came, the open man gets it.
+            if (receiver.HasValue && BotBrain.ShouldKickOut(distance, open, driving, receiver.Value.open))
             {
-                var receiver = BestReceiver(bot, false);
-                if (receiver.HasValue)
-                {
-                    Pass(bot, receiver.Value.position, receiver.Value.stats);
-                    return;
-                }
+                Pass(bot, receiver.Value.position, receiver.Value.stats);
+                return;
             }
-            // Drive: toward the basket if the lane is open, else to a spot at the arc.
-            var lane = open > 1.8f || distance > range + 1f;
-            bot.Target = lane ? rim - toRim.normalized * 1.2f : rim - toRim.normalized * 5.5f + Vector3.Cross(Vector3.up, toRim.normalized) * Random.Range(-2.5f, 2.5f);
+            if (receiver.HasValue && held > 0.5f && receiver.Value.open > open && Random.value < (fastBreak ? 0.45f : 0.3f))
+            {
+                Pass(bot, receiver.Value.position, receiver.Value.stats);
+                return;
+            }
+
+            // Use a screen: go around the side of the screener, toward the rim.
+            MatchBot screener = null;
+            var defender = DefenderOf(bot.Stats);
+            foreach (var mate in bot.Team == Team.Home ? m_Home : m_Away)
+            {
+                if (mate != bot && Time.time < mate.ScreenUntil && defender != null && (mate.Position - defender.Position).magnitude < 1.2f)
+                    screener = mate;
+            }
+            if (screener != null)
+            {
+                var side = Flat(screener.Position - defender.Position);
+                bot.Target = ClampToCourt(screener.Position + (side.sqrMagnitude > 1e-4f ? side.normalized : Vector3.right) * 1.1f + toRim.normalized * 1.6f);
+                return;
+            }
+            // Drive when the lane is open, push on a break, else probe on the perimeter.
+            var range = BotBrain.Range(bot.Skill);
+            if (fastBreak || LaneOpen(bot.Position, rim, bot.Team) || distance > range + 1f)
+                bot.Target = rim - toRim.normalized * 1.0f;
+            else
+                bot.Target = ClampToCourt(rim - toRim.normalized * 5.5f + Vector3.Cross(Vector3.up, toRim.normalized) * Random.Range(-2.5f, 2.5f));
         }
 
         // ---------- Player placement and boards ----------
