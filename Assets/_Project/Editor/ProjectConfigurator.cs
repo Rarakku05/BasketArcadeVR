@@ -33,7 +33,7 @@ namespace BasketArcade.EditorTools
         public static void ConfigurePlayer()
         {
             PlayerSettings.companyName = "VRclub";
-            PlayerSettings.productName = "BASKET ARCADE VR";
+            PlayerSettings.productName = "BEYOND HOOPS";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
 
@@ -44,8 +44,43 @@ namespace BasketArcade.EditorTools
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
                 EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
 
+            ApplyIcon();
+
             Check(PlayerSettings.colorSpace == ColorSpace.Linear, "Color space is Linear");
             Log("Player settings configured (Linear, D3D11, Windows x64).");
+        }
+
+        public const string IconPath = "Assets/_Project/Art/UI/Icon_BeyondHoops.png";
+
+        /// <summary>The BEYOND HOOPS app icon (winged basketball through the hoop) as the default icon for every platform.</summary>
+        public static void ApplyIcon()
+        {
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            if (icon == null)
+            {
+                Debug.LogWarning($"[BasketArcade Setup] {IconPath} missing: the app keeps Unity's default icon.");
+                return;
+            }
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            Check(PlayerSettings.GetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, IconKind.Any).FirstOrDefault() == icon,
+                "Default app icon is Icon_BeyondHoops");
+        }
+
+        /// <summary>Batch entry: -executeMethod BasketArcade.EditorTools.ProjectConfigurator.ApplyIconBatch</summary>
+        public static void ApplyIconBatch()
+        {
+            try
+            {
+                AssetDatabase.Refresh();
+                ApplyIcon();
+                AssetDatabase.SaveAssets();
+                EditorApplication.Exit(0);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"[BasketArcade Setup] Icon FAILED: {exception}");
+                EditorApplication.Exit(1);
+            }
         }
 
         public static void ConfigureUrp()

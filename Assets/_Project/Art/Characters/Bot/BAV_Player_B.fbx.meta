@@ -3,7 +3,57 @@ guid: ea493d00c23b5464ebcfbde6060a3757
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Body_B
+    second: {fileID: 2100000, guid: 3b323c952ada24c4780037df0f955780, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Face_B
+    second: {fileID: 2100000, guid: 2c54b8ec2695da74ab5c8713b1942eff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: HairFade_B
+    second: {fileID: 2100000, guid: f0cff7ba9cb1a224792bd51e6c556fad, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Hair_B
+    second: {fileID: 2100000, guid: a51d1c1543e2bae43a542fb930d48fe4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shoe_Charcoal
+    second: {fileID: 2100000, guid: e206134998aca3748b6de5354fee6207, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shoe_Gold
+    second: {fileID: 2100000, guid: 93e5a535a9834934e83bb437b6950f25, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shoe_Sole
+    second: {fileID: 2100000, guid: 1b2b7dcdb02bcc34682e44e39010a535, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shoe_White
+    second: {fileID: 2100000, guid: 2f0cf22c2327d8148ae0820877342e61, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Skin_B
+    second: {fileID: 2100000, guid: a9ab41258ba8fba469c3c826fe92450a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wristband
+    second: {fileID: 2100000, guid: f0f574c20d381ea4d82f5b91b331f53f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

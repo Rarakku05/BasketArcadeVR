@@ -3,7 +3,52 @@ guid: 632bdf5a9cbc6bf46b33e3ee6c3b4b92
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Body_A
+    second: {fileID: 2100000, guid: 141d603f34b9e854f9325bb9693cc5ba, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Face_A
+    second: {fileID: 2100000, guid: b920d59c0110ced46948d6e7ebda871f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Hair_A
+    second: {fileID: 2100000, guid: 4fab170b80f262b49a00b485403e6208, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shoe_Charcoal
+    second: {fileID: 2100000, guid: e206134998aca3748b6de5354fee6207, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shoe_Gold
+    second: {fileID: 2100000, guid: 93e5a535a9834934e83bb437b6950f25, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shoe_Sole
+    second: {fileID: 2100000, guid: 1b2b7dcdb02bcc34682e44e39010a535, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shoe_White
+    second: {fileID: 2100000, guid: 2f0cf22c2327d8148ae0820877342e61, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Skin_A
+    second: {fileID: 2100000, guid: 47e5d9f8162548045b644c479729ce16, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wristband
+    second: {fileID: 2100000, guid: f0f574c20d381ea4d82f5b91b331f53f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

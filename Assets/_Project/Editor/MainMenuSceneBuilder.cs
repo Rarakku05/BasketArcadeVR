@@ -331,7 +331,7 @@ namespace BasketArcade.EditorTools
             shade.color = new Color(0f, 0f, 0.05f, 0.35f);
             shade.raycastTarget = false;
 
-            // Title screen: the background art carries the big BASKET ARCADE VR logo at the top, one large PLAY
+            // Title screen: the background art carries the big BEYOND HOOPS logo at the top, one large PLAY
             // button front and centre under it, then a row of smaller buttons.
             // PLAY (opens the mode select) front and centre; HOW TO PLAY, settings and QUIT in the row below.
             buttons = new[]
